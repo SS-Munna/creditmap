@@ -50,6 +50,11 @@ const minorCatalog = [
         source: 'https://iub.ac.bd/academics/undergraduate-programs/bba-in-marketing',
         note: 'IUB publishes a separate route for Economics and students outside the business school.',
       },
+      {
+        id: 'supply-chain-management', name: 'Supply Chain Management',
+        source: 'https://iub.ac.bd/academics/undergraduate-programs/bba-in-supply-chain-management',
+        note: 'IUB publishes this minor in its catalog from Autumn 2026.',
+      },
     ],
   },
   {

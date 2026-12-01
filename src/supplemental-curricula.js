@@ -62,7 +62,7 @@ const courseRows = {
   "BUS 360": ["Introduction to Business Law",3],
   "MIS 442": ["Management Information System",3],
   "BUS 485": ["Business Research Methods",3],
-  "SCM 490": ["Strategic Supply Chain Management",3],
+  "MGT 490": ["Strategic Management",3],
   "ACN 301": ["Intermediate Accounting",3],
   "ACN 305": ["Intermediate Accounting II",3],
   "ACN 402": ["Income Tax Accounting",3],
@@ -150,6 +150,7 @@ const courses = (codes) => codes.map((entry) => {
 const accounting = [
 {
   title: "Curriculum 1 (From Autumn 2025 - )",
+  scope: "dated",
   sources: [{"label":"IUB Accounting syllabus catalogues","url":"https://iub.ac.bd/academics/departments/accounting/programs/undergraduate-programs/bachelor-of-business-administration-bba-in-accounting"}],
   missing: [
     "The approved Accounting degree worksheet with the exact natural science credit total and the declared minor placement.",
@@ -184,7 +185,7 @@ const accounting = [
       courses: courses(["LFE 201"]),
     },
     { id: "accounting-1-core", title: "Business core", credits: 45, rule: "all",
-      courses: courses(["ACN 201", "ACN 202", "BUS 201", "BUS 202", "ECN 202", "FIN 201", "MKT 201", "MGT 201", "INB 301", "HRM 301", "MGT 330", "BUS 360", "MIS 442", "BUS 485", "SCM 490"]),
+      courses: courses(["ACN 201", "ACN 202", "BUS 201", "BUS 202", "ECN 202", "FIN 201", "MKT 201", "MGT 201", "INB 301", "HRM 301", "MGT 330", "BUS 360", "MIS 442", "BUS 485", "MGT 490"]),
     },
     { id: "accounting-1-required", title: "Accounting compulsory courses", credits: 21, rule: "all",
       courses: courses(["ACN 301", "ACN 305", "ACN 402", "ACN 403", "ACN 405", "ACN 406", "ACN 408"]),
@@ -200,6 +201,7 @@ const accounting = [
 },
 {
   title: "Curriculum 2 (From Spring 2023 to Summer 2025)",
+  scope: "dated",
   sources: [{"label":"IUB Accounting syllabus catalogues","url":"https://iub.ac.bd/academics/departments/accounting/programs/undergraduate-programs/bachelor-of-business-administration-bba-in-accounting"}],
   missing: [
     "The approved Accounting degree worksheet with the exact natural science credit total and the declared minor placement.",
@@ -237,7 +239,7 @@ const accounting = [
     },
     { id: "accounting-2-core", title: "Business core", credits: null, rule: "observed",
       note: "The published table identifies 42 credits but lists 15 courses totaling 45. These courses can be marked while the required 42-credit list is confirmed.",
-      courses: courses(["ACN 201", "ACN 202", "BUS 201", "BUS 202", "ECN 202", "FIN 201", "MKT 201", "MGT 201", "INB 301", "HRM 301", "MGT 330", "BUS 360", "MIS 442", "BUS 485", "SCM 490"]),
+      courses: courses(["ACN 201", "ACN 202", "BUS 201", "BUS 202", "ECN 202", "FIN 201", "MKT 201", "MGT 201", "INB 301", "HRM 301", "MGT 330", "BUS 360", "MIS 442", "BUS 485", "MGT 490"]),
     },
     { id: "accounting-2-required", title: "Accounting compulsory courses", credits: 18, rule: "all",
       courses: courses(["ACN 301", "ACN 305", "ACN 402", "ACN 403", "ACN 405", "ACN 408"]),
@@ -253,6 +255,7 @@ const accounting = [
 },
 {
   title: "Curriculum 3 (Till Autumn 2022)",
+  scope: "dated",
   sources: [{"label":"IUB Accounting syllabus catalogues","url":"https://iub.ac.bd/academics/departments/accounting/programs/undergraduate-programs/bachelor-of-business-administration-bba-in-accounting"}],
   missing: [
     "The approved Accounting degree worksheet with the exact natural science credit total and the declared minor placement.",
@@ -288,7 +291,7 @@ const accounting = [
       courses: courses(["LFE 201"]),
     },
     { id: "accounting-3-core", title: "Business core", credits: 45, rule: "all",
-      courses: courses(["ACN 201", "ACN 202", "BUS 201", "BUS 202", "ECN 202", "FIN 201", "MKT 201", "MGT 201", "INB 301", "HRM 301", "MGT 330", "BUS 360", "MIS 442", "BUS 485", "SCM 490"]),
+      courses: courses(["ACN 201", "ACN 202", "BUS 201", "BUS 202", "ECN 202", "FIN 201", "MKT 201", "MGT 201", "INB 301", "HRM 301", "MGT 330", "BUS 360", "MIS 442", "BUS 485", "MGT 490"]),
     },
     { id: "accounting-3-required", title: "Accounting compulsory courses", credits: 12, rule: "all",
       courses: courses(["ACN 301", "ACN 305", "ACN 402", "ACN 403"]),

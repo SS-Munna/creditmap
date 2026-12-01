@@ -1,89 +1,224 @@
-const courseKey = (code) => code.replace(/\s/g, '').toUpperCase();
+// Progress engine. Pure functions only, so they can be tested in Node.
+//
+// Evidence: a group counts as "dated" only when it (or its record) explicitly says
+// scope: 'dated', meaning IUB dates that catalog to the student's intake. Anything
+// else, including a missing scope, is treated as an undated reference.
+//
+// Allocation: every checked course earns its credits once. Within a section (degree,
+// then minor) each course is assigned to one requirement group, preferring a group
+// that names it as required, then a group whose compulsory subset still needs it,
+// then the most specific group that still has room. A course the degree already uses
+// is never taken away from the degree by a minor; the minor shows it as awaiting
+// approval instead.
+
+export const courseKey = (code) => String(code).replace(/\s/g, '').toUpperCase();
 const isRequirement = ({ rule }) => rule === 'all' || rule === 'choose';
 const sumCredits = (courses) => courses.reduce((sum, { credits }) => sum + credits, 0);
 
-export function planProgress(major, minor, checked) {
-  const sections = [
-    { id: 'degree', record: major },
-    { id: 'minor', record: minor },
-  ];
+export function makeIdentify(records) {
   const aliases = new Map();
-
-  for (const { record } of sections) {
+  for (const record of records) {
     for (const { courses } of record?.groups ?? []) {
       for (const course of courses) {
-        for (const alias of course.aliases ?? []) {
-          aliases.set(courseKey(alias), courseKey(course.code));
-        }
+        for (const alias of course.aliases ?? []) aliases.set(courseKey(alias), courseKey(course.code));
       }
     }
   }
-
-  const identify = (code) => aliases.get(courseKey(code)) ?? courseKey(code);
-  const completedKeys = new Set(checked.map(identify));
-  const allCourses = new Map();
-  const placements = new Map();
-
-  const grouped = sections.map(({ id, record }) => ({
-    id,
-    groups: (record?.groups ?? []).map((group) => {
-      const courses = new Map();
-      const reference = (group.scope ?? record.scope) === 'reference';
-      const groupKey = `${id}:${group.id}`;
-
-      for (const course of group.courses) {
-        const key = identify(course.code);
-        const marked = completedKeys.has(key);
-        const current = { ...course, key, marked };
-        if (!courses.has(key)) courses.set(key, current);
-
-        const known = allCourses.get(key);
-        const priority = !reference && isRequirement(group) ? 2 : reference ? 0 : 1;
-        if (!known || priority > known.priority) allCourses.set(key, { ...current, priority });
-
-        if (isRequirement(group)) {
-          if (!placements.has(key)) placements.set(key, new Set());
-          placements.get(key).add(groupKey);
-        }
-      }
-
-      return { ...group, courses: [...courses.values()], reference };
-    }),
-  }));
-
-  // One completed course is one set of earned credits. Where the published rules
-  // don't resolve multiple placements, leave the requirement assignment open.
-  const sharedKeys = new Set([...placements].filter(([, groups]) => groups.size > 1).map(([key]) => key));
-  const completed = [...allCourses.values()].filter(({ marked }) => marked);
-
-  return {
-    completedCredits: sumCredits(completed),
-    completedCount: completed.length,
-    sharedCourses: completed.filter(({ key }) => sharedKeys.has(key)),
-    sections: grouped.map(({ id, groups }) => ({
-      id,
-      groups: groups.map((group) => {
-        const courses = group.courses.map((course) => ({ ...course, shared: sharedKeys.has(course.key) }));
-        const marked = courses.filter((course) => course.marked);
-
-        if (!isRequirement(group)) return { ...group, courses, earned: sumCredits(marked), remaining: null };
-
-        const applicable = marked.filter((course) => !course.shared);
-        const target = group.credits ?? sumCredits(courses);
-        const requiredPool = new Set((group.options?.requiredFrom ?? []).map(identify));
-        const subsetEarned = sumCredits(applicable.filter(({ key }) => requiredPool.has(key)));
-        const subsetShortfall = Math.max(0, (group.options?.requiredFromCredits ?? 0) - subsetEarned);
-        const earned = Math.min(sumCredits(applicable), target - subsetShortfall);
-
-        return { ...group, courses, credits: target, earned, remaining: target - earned };
-      }),
-    })),
+  return (code) => {
+    const key = courseKey(code);
+    return aliases.get(key) ?? key;
   };
 }
 
-export function requirementTotals(groups) {
-  return groups.reduce((totals, group) => {
-    if (group.remaining === null) return totals;
-    return { earned: totals.earned + group.earned, target: totals.target + group.credits };
-  }, { earned: 0, target: 0 });
+// Toggle one course in a stored list. Legacy entries (spaced codes, aliases) are
+// normalized first, so a checked alias can always be unchecked.
+export function toggleCheck(entries, key, identify) {
+  const normalized = [...new Set(entries.map(identify))];
+  return normalized.includes(key) ? normalized.filter((entry) => entry !== key) : [...normalized, key];
+}
+
+export function parseTotal(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return { min: value, max: value };
+  if (typeof value === 'string') {
+    const numbers = value.match(/\d+/g)?.map(Number);
+    if (numbers?.length) return { min: Math.min(...numbers), max: Math.max(...numbers) };
+  }
+  return null;
+}
+
+function groupState(group) {
+  const assignedCredits = sumCredits(group.assigned);
+  const subsetEarned = sumCredits(group.assigned.filter(({ key }) => group.pool.has(key)));
+  const subsetShortfall = Math.max(0, group.subsetCredits - subsetEarned);
+  const earned = Math.min(assignedCredits, Math.max(0, group.target - subsetShortfall));
+  return { assignedCredits, subsetEarned, subsetShortfall, earned };
+}
+
+function preference(group, key) {
+  const { assignedCredits, subsetShortfall } = groupState(group);
+  const needsForSubset = group.pool.has(key) && subsetShortfall > 0;
+  const hasRoom = assignedCredits < group.target;
+  return [
+    group.rule === 'all' ? 0 : 1,
+    needsForSubset ? 0 : 1,
+    hasRoom ? 0 : 1,
+    group.reference ? 1 : 0,
+    group.courses.length,
+    group.index,
+  ];
+}
+
+function compare(a, b) {
+  for (let index = 0; index < a.length; index += 1) {
+    if (a[index] !== b[index]) return a[index] - b[index];
+  }
+  return 0;
+}
+
+function buildSection(id, record, identify, completedKeys, claimed) {
+  const groups = (record?.groups ?? []).map((group, index) => {
+    const seen = new Set();
+    const courses = [];
+    for (const course of group.courses) {
+      const key = identify(course.code);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      courses.push({ ...course, key, marked: completedKeys.has(key) });
+    }
+    const requirement = isRequirement(group);
+    return {
+      ...group,
+      index,
+      courses,
+      requirement,
+      reference: (group.scope ?? record.scope) !== 'dated',
+      target: requirement ? group.credits ?? sumCredits(courses) : 0,
+      pool: new Set((group.options?.requiredFrom ?? []).map(identify)),
+      subsetCredits: group.options?.requiredFromCredits ?? 0,
+      assigned: [],
+    };
+  });
+
+  const eligible = new Map();
+  for (const group of groups) {
+    if (!group.requirement) continue;
+    for (const course of group.courses) {
+      if (!course.marked) continue;
+      if (!eligible.has(course.key)) eligible.set(course.key, []);
+      eligible.get(course.key).push(group);
+    }
+  }
+
+  const placement = new Map();
+  const pending = new Map();
+  const order = [...eligible.keys()].sort((a, b) => eligible.get(a).length - eligible.get(b).length);
+
+  for (const key of order) {
+    const options = eligible.get(key);
+    const course = options[0].courses.find((row) => row.key === key);
+    const prior = claimed.get(key);
+    if (prior) {
+      pending.set(key, { ...course, claimedBy: prior });
+      continue;
+    }
+    const best = [...options].sort((a, b) => compare(preference(a, key), preference(b, key)))[0];
+    const overflow = groupState(best).assignedCredits >= best.target;
+    best.assigned.push(course);
+    placement.set(key, { groupId: best.id, title: best.title, overflow, alternatives: options.length - 1 });
+    if (!overflow) claimed.set(key, { section: id, groupId: best.id, title: best.title });
+  }
+
+  const finished = groups.map((group) => {
+    const rows = group.courses.map((course) => {
+      if (!course.marked) return course;
+      if (pending.has(course.key)) return { ...course, status: 'pending', claimedBy: pending.get(course.key).claimedBy };
+      const place = placement.get(course.key);
+      if (!place) return { ...course, status: 'listed' };
+      if (place.groupId !== group.id) return { ...course, status: 'elsewhere', countedIn: place.title };
+      return { ...course, status: place.overflow ? 'overflow' : 'counted', alternatives: place.alternatives };
+    });
+    const marked = rows.filter(({ marked }) => marked);
+
+    if (!group.requirement) {
+      return { ...group, courses: rows, credits: group.credits ?? null, earned: sumCredits(marked), remaining: null, complete: false };
+    }
+    const { earned, subsetShortfall } = groupState(group);
+    return {
+      ...group,
+      courses: rows,
+      credits: group.target,
+      earned,
+      remaining: group.target - earned,
+      subsetShortfall,
+      complete: earned >= group.target,
+    };
+  });
+
+  const requirementGroups = finished.filter(({ requirement }) => requirement);
+  const tally = (list) => list.reduce((total, { earned, credits }) => ({
+    earned: total.earned + earned,
+    target: total.target + credits,
+  }), { earned: 0, target: 0 });
+  const dated = tally(requirementGroups.filter(({ reference }) => !reference));
+  const reference = tally(requirementGroups.filter(({ reference: isReference }) => isReference));
+  const tracked = { earned: dated.earned + reference.earned, target: dated.target + reference.target };
+  const published = parseTotal(record?.totalCredits ?? record?.publishedTotal);
+  const unmapped = published ? Math.max(0, published.min - tracked.target) : 0;
+  const pendingCourses = [...pending.values()];
+
+  let status = 'none';
+  if (requirementGroups.length > 0) {
+    const fullyDated = reference.target === 0;
+    const settled = !record.missing?.length && published && published.min === published.max && tracked.target === published.min;
+    if (fullyDated && settled) status = 'verified';
+    else if (dated.target > 0) status = 'partial';
+    else status = 'reference';
+  } else if (finished.length > 0) {
+    status = 'listed';
+  }
+
+  const remaining = published
+    ? { min: Math.max(0, published.min - tracked.earned), max: Math.max(0, published.max - tracked.earned) }
+    : { min: tracked.target - tracked.earned, max: tracked.target - tracked.earned };
+
+  return {
+    id,
+    groups: finished,
+    status,
+    estimate: status !== 'verified',
+    totals: { dated, reference, tracked },
+    published,
+    unmapped,
+    remaining,
+    hasTarget: Boolean(published) || tracked.target > 0,
+    pending: pendingCourses,
+    pendingCredits: sumCredits(pendingCourses),
+  };
+}
+
+export function planProgress(major, minor, checked) {
+  const identify = makeIdentify([major, minor]);
+  const completedKeys = new Set(checked.map(identify));
+  const claimed = new Map();
+  const sections = [
+    buildSection('degree', major, identify, completedKeys, claimed),
+    buildSection('minor', minor, identify, completedKeys, claimed),
+  ];
+
+  const unique = new Map();
+  for (const section of sections) {
+    for (const group of section.groups) {
+      for (const course of group.courses) {
+        if (course.marked && !unique.has(course.key)) unique.set(course.key, course);
+      }
+    }
+  }
+  const completed = [...unique.values()];
+
+  return {
+    identify,
+    completedCredits: sumCredits(completed),
+    completedCount: completed.length,
+    sections,
+  };
 }

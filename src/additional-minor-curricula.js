@@ -96,7 +96,7 @@ const misCsc = reference(
       courses: courses([
         ['ACN 201', 'Principles of Accounting'],
         ['MGT 201', 'Principles of Management'],
-        ['MGT 340', 'Management Science'],
+        ['SCM 340', 'Management Science'],
         ['MIS 341', 'Computers in Business'],
         ['MIS 441', 'Accounting Information Systems'],
         ['MIS 442', 'Management Information System'],

@@ -6,16 +6,19 @@ colors:
   primary-hover: "#1e4735"
   primary-tint: "#e8f0e9"
   ink: "#202421"
-  muted: "#555e56"
+  muted: "#4b534c"
+  faint: "#6a726b"
   paper: "#ffffff"
   ground: "#f7f7f4"
   surface: "#f1f3ee"
   line: "#dedfd8"
   line-strong: "#828a81"
+  warn: "#8a5a12"
+  warn-soft: "#fbf3e4"
 typography:
   display:
     fontFamily: "Geist, 'Segoe UI', sans-serif"
-    fontSize: "2.45rem"
+    fontSize: "2.1rem"
     fontWeight: 680
     lineHeight: 1.13
     letterSpacing: "-0.04em"
@@ -51,12 +54,21 @@ components:
 
 ## Layout
 
-A compact title leads to plan inputs and results. The desktop workspace places the form beside the checklist. At 800px and below, the form sits above the results and collapses after submission. The course code, title, and credits remain visible within each tappable row.
+A compact title leads to the plan form and results. On desktop the form sits beside the checklist, and the credit summary stays pinned while you scroll. Once a checklist is showing, the title shrinks (desktop) or hides (phone, 800px and below), and the form collapses into a one-line plan summary on phones. After the first lookup the results update as the form changes; the submit button becomes "Done" and only appears on phones.
 
 ## Colors and typography
 
-Warm neutral surfaces, dark text, and fine borders carry the hierarchy. A single forest green marks primary actions, links, checkboxes, focus, and the active checklist view. Geist sets headings, fields, and course records. Credit figures use tabular numerals.
+Warm neutral surfaces, dark text and fine borders carry the hierarchy. One forest green marks actions, links, checkboxes, focus, progress and completed groups. A muted amber (`warn`) is kept for evidence caveats only: uncounted credits, reference rules and courses awaiting approval. Geist sets all text. Course titles are 15px and notes 13–14px, so nothing important falls below 12px. Credit figures use tabular numerals.
 
-## Interaction
+## Components
 
-Use native selects, collapsible requirement groups, and full-row checkbox targets. Group labels say whether the course is required, elective, or a published reference. Checked credits, verified degree credits, and reference credits have separate labels. Missing intake records sit alongside linked IUB sources.
+- **Summary cards** (Degree, Minor): a status pill (Confirmed / Partly confirmed / Reference / No checklist yet), one large "cr left" figure prefixed with ≈ when it is an estimate, a progress bar, and a single caption line. The explanation sits behind "How these numbers work", not on the card.
+- **Requirement groups**: a disclosure row with the title, a rule chip (Required, Choose N cr, Course list), an amber Reference chip where it applies, a mini progress bar and `earned/target`. Finished groups show a green check and title. The first unfinished group opens by default.
+- **Evidence chips on imported groups**: a dashed “Inferred” chip when the rule was read through a known IUB wording, and an amber “Rule not confirmed” chip when the group is a course list that counts no credits. The explanation sits inside the group.
+- **Clusters**: consecutive groups titled "Area · Topic" are nested under one "Area" row (for example, CSE technical electives).
+- **Course rows**: the whole row is the checkbox target. A short status line appears only when it matters (counted in another group, over the limit, awaiting minor approval).
+- **Filters**: search plus an All / Left / Done segmented control.
+
+## Writing
+
+One idea per line, no repeated caveats. Rules are chips, not sentences. Catalog notes stay inside their group or behind "About this checklist".

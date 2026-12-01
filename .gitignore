@@ -1,5 +1,33 @@
+# Dependencies and build output
 node_modules/
 dist/
+dist-ssr/
+.vite/
+coverage/
+
+# Environment files. CreditMap needs no environment variables;
+# never commit secrets. A template may be added as .env.example.
+.env
+.env.*
+!.env.example
 *.local
+
+# Logs
 *.log
-.impeccable/review/
+npm-debug.log*
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local tool workspaces (Claude Code, Impeccable design reviews)
+.claude/
+.impeccable/
+
+# Private notes and handoff prompts
+*HANDOFF*.txt
+*.private.md

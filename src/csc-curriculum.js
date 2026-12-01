@@ -308,6 +308,7 @@ const catalogDiscrepancies = 'The public CSC page gives 134 credits in the progr
 
 export const cscPublished = {
   scope: 'reference',
+  label: 'Undated IUB CSC catalog',
   publishedTotal: 134,
   groups: [
     ...publishedFoundation,
@@ -352,6 +353,8 @@ const publishedCourseCodes = new Set(autumn2021ReferenceGroups.flatMap(({ course
 const scheduleGroup = autumn2021.groups.find(({ rule }) => rule === 'observed');
 
 export const cscAutumn2021 = {
+  scope: 'dated',
+  label: 'Autumn 2021 Green Book · undated CSC catalog for the rest',
   publishedTotal: 134,
   groups: [
     ...autumn2021.groups.filter(({ rule }) => rule !== 'observed'),

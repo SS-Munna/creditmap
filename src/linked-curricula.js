@@ -145,7 +145,7 @@ const management_1_business_core = withCourses({
   ["BUS 360", "Introduction to Business Law", 3],
   ["MIS 442", "Management Information System", 3],
   ["BUS 485", "Business Research Methods", 3],
-  ["SCM 490", "Strategic Supply Chain Management", 3],
+  ["MGT 490", "Strategic Management", 3],
 ]);
 
 const management_1_concentration_required = withCourses({
@@ -174,7 +174,7 @@ const management_1_concentration_choice = withCourses({
   ["MGT 401", "Corporate Social Responsibility", 3],
   ["MGT 370", "Social Entrepreneurship", 3],
   ["SCM 441", "Introduction to Lean Six Sigma", 3],
-  ["SCM 481", "Project Management", 3],
+  ["SCM 480", "Project Management", 3],
 ]);
 
 const management_2_communication = withCourses({
@@ -236,7 +236,7 @@ const management_2_business_core = withCourses({
   ["BUS 360", "Introduction to Business Law", 3],
   ["MIS 442", "Management Information System", 3],
   ["BUS 485", "Business Research Methods", 3],
-  ["SCM 490", "Strategic Supply Chain Management", 3],
+  ["MGT 490", "Strategic Management", 3],
 ]);
 
 const management_2_concentration_required = withCourses({
@@ -374,7 +374,7 @@ const mis_1_business_core = withCourses({
   ["BUS 360", "Introduction to Business Law", 3],
   ["MIS 442", "Management Information System", 3],
   ["BUS 485", "Business Research Methods", 3],
-  ["SCM 490", "Strategic Supply Chain Management", 3],
+  ["MGT 490", "Strategic Management", 3],
   ["MIS 102", "Advanced Computer Skills", 3],
   ["MIS 341", "Computers in Business", 3],
 ]);
@@ -452,7 +452,7 @@ const mis_2_business_core = withCourses({
   ["BUS 360", "Introduction to Business Law", 3],
   ["MIS 442", "Management Information System", 3],
   ["BUS 485", "Business Research Methods", 3],
-  ["SCM 490", "Strategic Supply Chain Management", 3],
+  ["MGT 490", "Strategic Management", 3],
   ["MIS 102", "Advanced Computer Skills", 3],
   ["MIS 341", "Computers in Business", 3],
 ]);
@@ -1079,7 +1079,7 @@ const finance_1_business_core = withCourses({
   ["BUS 360", "Introduction to Business Law", 3],
   ["MIS 442", "Management Information System", 3],
   ["MGT 330", "Introduction to Product and Operation Management", 3],
-  ["SCM 490", "Strategic Supply Chain Management", 3],
+  ["MGT 490", "Strategic Management", 3],
   ["BUS 485", "Business Research Methods", 3],
 ]);
 
@@ -1416,7 +1416,7 @@ const international_business_1_business_core = withCourses({
   ["BUS 360", "Introduction to Business Law", 3],
   ["MIS 442", "Management Information System", 3],
   ["BUS 485", "Business Research Methods", 3],
-  ["SCM 490", "Strategic Supply Chain Management", 3],
+  ["MGT 490", "Strategic Management", 3],
 ]);
 
 const international_business_1_concentration_required = withCourses({
@@ -2439,6 +2439,12 @@ export const linkedCurricula = {
     },
   ],
 };
+
+// Entries with an effective intake range come from IUB’s dated catalog editions.
+// Entries without one are undated references.
+for (const editions of Object.values(linkedCurricula)) {
+  for (const record of editions) record.scope ??= record.from || record.to ? 'dated' : 'reference';
+}
 
 const seasons = ['Spring', 'Summer', 'Autumn'];
 

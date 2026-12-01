@@ -157,7 +157,7 @@ const cse_1_technical_1 = withCourses({
   ["CSE 453", "Software Requirement Engineering", 3],
   ["CSE 454", "Software Engineering Process Management", 3],
   ["CSE 456", "Business Process Reengineering", 3],
-  ["SCM 481", "Project Management", 3],
+  ["SCM 480", "Project Management", 3],
   ["CSE 458", "Software Quality and Testing", 3],
   ["CSE 459", "Software Architecture and Component-Based Design", 3],
   ["CSE 461", "Advance topics for Application Development", 3],
@@ -486,7 +486,7 @@ const cse_2_major_electives = withCourses({
   ["CSE 453", "Software Requirement Engineering", 3],
   ["CSE 454", "Software Engineering Process Management", 3],
   ["CSE 456", "Business Process Reengineering", 3],
-  ["SCM 481", "Project Management", 3],
+  ["SCM 480", "Project Management", 3],
   ["CSE 458", "Software Quality and Testing", 3],
   ["CSE 459", "Software Architecture and Component-Based Design", 3],
   ["CSE 461", "Advance topics for Application Development", 3],
@@ -904,7 +904,7 @@ const marketing_1_business_core = withCourses({
   ["ECN 202", "Principles of Macroeconomics", 3],
   ["MGT 330", "Introduction to Product and Operation Management", 3],
   ["MGT 201", "Principles of Management", 3],
-  ["SCM 490", "Strategic Supply Chain Management", 3],
+  ["MGT 490", "Strategic Management", 3],
   ["BUS 201", "Introduction to Business", 3],
   ["BUS 202", "Business Mathematics", 3],
   ["BUS 360", "Introduction to Business Law", 3],
@@ -1238,3 +1238,9 @@ export const otherCurricula = {
     },
   },
 };
+
+// Each edition above is selected by a dated catalog range in catalog.js, so its
+// requirements are dated to the student's intake unless a group says otherwise.
+for (const editions of Object.values(otherCurricula)) {
+  for (const record of Object.values(editions)) record.scope ??= 'dated';
+}

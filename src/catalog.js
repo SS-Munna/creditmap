@@ -78,6 +78,7 @@ export const schools = [
           curriculum('Curriculum 1', null, '2022-Autumn', marketingSource, 'IUB lists this Marketing curriculum for intakes through Autumn 2022.'),
         ],
       }),
+      program('supply-chain-management', 'BBA in Supply Chain Management', 'Supply Chain Management', { source: 'https://iub.ac.bd/academics/undergraduate-programs/bba-in-supply-chain-management' }),
     ],
   },
   {

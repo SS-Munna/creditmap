@@ -1,0 +1,76 @@
+# Maintaining CreditMap
+
+## Setup
+
+From the project folder on Windows:
+
+```powershell
+npm.cmd ci
+npm.cmd test
+npm.cmd run build
+npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
+```
+
+- `npm test` runs the Node test suite in `tests/`. It has no extra dependencies.
+- `npm run coverage` prints which majors, catalog editions and minors have course lists, with their evidence status.
+- `npm run verify:iub` compares the hand-checked data with IUB’s published program pages (needs internet). It only reports; it changes nothing.
+- `npm run import:iub` refreshes the snapshot of IUB’s published course lists in `src/data/iub/` (needs internet). Review the diff before committing.
+
+## How the code fits together
+
+| File | Role |
+| --- | --- |
+| `src/catalog.js`, `src/minors.js` | The schools, majors, catalog editions and minors offered in the form |
+| `src/resolve.js` | Picks the curriculum record for a major, admission term and minor |
+| `src/progress.js` | Pure progress engine: aliases, allocation, totals, evidence status |
+| `src/storage.js` | Reads and validates session storage |
+| `src/main.jsx`, `src/PlannerResults.jsx` | The interface |
+| `src/*-curricula.js` | Hand-checked curriculum data, transcribed from IUB sources |
+| `src/data/iub/` | Generated snapshot of IUB’s published program data. Never edit by hand |
+| `src/import/` | Turns the snapshot into checklists: edition dates (`editions.js`), rule reading (`rules.js`), records (`build.js`), program map (`programs.js`) |
+
+## Data rules
+
+- Records hold `groups`, `sources`, `missing`, and optionally `totalCredits` or `publishedTotal`.
+- `scope` is the evidence level. `'dated'` means IUB dates the catalog to the student's intake. `'reference'` means it is published without an admission date. **A missing scope counts as reference.** A group's own `scope` overrides its record's.
+- `rule: 'all'` = every listed course is required. `rule: 'choose'` = earn `credits` from the list. `rule: 'observed'` = courses you can tick that have no confirmed placement.
+- `options.requiredFrom` + `requiredFromCredits` express a compulsory subset inside a choose group.
+- Each checked course earns credit once. Within the degree, a course goes to the group that requires it, then to a group whose compulsory subset needs it, then to the most specific group with room. A course the degree uses is never taken by the minor; the minor shows it as awaiting approval.
+- **Priority:** CSC and hand-checked records come first. An imported record is used where no hand-checked one exists, or where it is dated to the intake and the hand-checked one is only an undated reference (HRM, for example). The Environmental Management and Environmental Science minors stay hand-checked. Business-school minors use the imported version for the student’s admission-term edition and student group (BBA, outside the business school, B.Sc. Computer Science).
+- **Imported rules** carry a confidence. *Clear* rules come straight from IUB’s heading. *Inferred* rules use a known IUB wording: a compulsory subset (“any one of BDS 109 …”), a credit range (counted at its minimum), a program-structure row, or a minor group worked out as the 15-credit total minus the other groups. *Rule not confirmed* tables are course lists that count no credits. Imported records always list a missing item, so they never show as Confirmed.
+- A section is **Confirmed** only when every requirement group is dated, nothing is in `missing`, and the tracked credits equal a single published total. No record reaches that today.
+
+## Refreshing curriculum data
+
+1. Run `npm run import:iub` and review the diff in `src/data/iub/`. New courses, renamed codes and changed headings all show up there.
+2. Run `npm run verify:iub`, then open the source URLs for anything it flags in the hand-checked records. Use the published page only, never the `?draft=true` API.
+3. Edit hand-checked records by hand. Keep the source link, put unresolved conflicts in `missing`, and set `scope` honestly. To fix how an imported table is read, improve `src/import/rules.js` and add a test with IUB’s exact heading.
+4. Run `npm test`. The data tests check for duplicate group IDs, impossible elective targets, subsets that aren't listed, conflicting credits, alias collisions and edition boundaries. They also run every program, term and minor.
+5. Run `npm run coverage` and update the summary below.
+
+Refreshing the IUB website does not update CreditMap. The data is a snapshot until someone runs the import.
+
+## Coverage on 2 December 2026
+
+- **Majors:** 27 of 27 have course lists, including BBA in Supply Chain Management (from Autumn 2026). Imported checklists cover HRM (three dated curricula), Media and Communication (two dated curricula), English Literature, Biochemistry & Biotechnology, Microbiology, ETE, Global Studies and Governance, Sociology, Anthropology and Supply Chain Management.
+- **Minors:** 17 of 32 have course lists. The other 15 have none, because IUB publishes no minor table for them: CEN, ETE, Mathematics, Physics, Anthropology, Global Studies (described in prose only), Computer Science, Computer Science (Big Data), the six archived computing minors, and Investment Management. Sociology’s elective table is empty on IUB’s page, so only 9 of its 15 credits are tracked.
+- **Rules imported, 2 Dec 2026:** 66 imported records are in use, with 235 groups: 196 read directly from IUB’s heading, 21 inferred and 18 not confirmed. The unclear ones are mainly in Supply Chain Management’s foundation (no credits stated), ETE’s elective areas and core (69 vs 69.5), Sociology’s core (41 vs 47) and Media Curriculum 1’s alternative specializations.
+- **Fully confirmed combinations:** none. Every record still lists at least one missing document.
+
+## Verification against IUB’s published pages, 2 December 2026
+
+`npm run verify:iub` compared 45 records with IUB’s published catalog data. Course credits matched everywhere.
+
+**Corrected**
+- Business core (Accounting, Finance, General Management, International Business, Marketing, MIS, all editions that list the core): **MGT 490 Strategic Management** replaces SCM 490 Strategic Supply Chain Management.
+- CSE Curriculum 01 and 2, General Management Curriculum 1 electives: **SCM 480** Project Management replaces SCM 481.
+- MIS minor for CSC students: **SCM 340** Management Science replaces MGT 340.
+
+**Remaining differences (known source issues)**
+- CSC: IUB’s semester grid lists CSC 101/101L and LFE 201, while its course list uses CSC 121. The structure says 134 credits and the grid 131. The core heading says 59 and the listed core 56. All still on the live page.
+- CSE Curriculum 01: CSE 200T and 203T have no credit value. CSE 316L is listed at 3 credits, so the core rows total 71 against a 69-credit heading.
+- EEE 424 and PHY 225 are listed with no credit value.
+- MIS Curriculum 3 major Group A says 21 credits but lists 18.
+- MIS minor: MIS 306 appears only in the Autumn 2025 edition (see below).
+
+**Published data now imported:** the HRM curricula, the missing majors, Supply Chain Management, and edition-aware business minors listed under Coverage above. The MIS minor for CSC students now follows the student’s edition; only the Autumn 2025 edition names MIS 442 and MIS 341 as required.
