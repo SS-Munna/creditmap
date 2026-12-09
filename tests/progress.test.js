@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planProgress, makeIdentify, toggleCheck, parseTotal } from '../src/progress.js';
+import { planProgress, makeIdentify, toggleCheck, parseTotal, leftToDo } from '../src/progress.js';
 import { cscAutumn2021 } from '../src/csc-curriculum.js';
 import { environmentMinors } from '../src/environment-curricula.js';
 import { getAdditionalMinorCurriculum } from '../src/additional-minor-curricula.js';
@@ -129,6 +129,34 @@ test('only a fully dated, settled record is reported as verified', () => {
   assert.deepEqual(section.remaining, { min: 3, max: 3 });
   const withGap = planProgress({ ...record, missing: ['A checklist'] }, null, []).sections[0];
   assert.equal(withGap.status, 'partial');
+});
+
+test('what’s left lists required courses, choices and compulsory subsets', () => {
+  const ib = linkedCurricula['international-business'][0];
+  const section = planProgress(ib, null, ['ENG 101', 'ECN 201', 'GSG 101']).sections[0];
+  const left = leftToDo(section);
+  const communication = left.items.find(({ id }) => id === 'communication');
+  assert.equal(communication.kind, 'required');
+  assert.ok(!communication.courses.some(({ code }) => code === 'ENG 101'));
+  assert.equal(communication.creditsLeft, communication.courses.reduce((sum, { credits }) => sum + credits, 0));
+  // Humanities-other is finished by GSG 101, so it is not listed.
+  assert.ok(!left.items.some(({ id }) => id === 'humanities-other'));
+  const bangladesh = left.items.find(({ id }) => id === 'humanities-bangladesh');
+  assert.equal(bangladesh.kind, 'choose');
+  assert.equal(bangladesh.creditsLeft, 3);
+  assert.equal(left.creditsLeft, left.items.reduce((sum, { creditsLeft }) => sum + creditsLeft, 0));
+});
+
+test('what’s left reports a compulsory subset still missing', () => {
+  const section = planProgress(cscAutumn2021, null, ['AAT 101', 'CHI 101']).sections[0];
+  const humanities = leftToDo(section).items.find(({ id }) => id === 'csc-21-humanities');
+  assert.equal(humanities.creditsLeft, 3);
+  assert.deepEqual(humanities.subset, { credits: 3, from: ['BDS 109', 'BLA 101', 'BPH 101', 'NCH 101'] });
+});
+
+test('a finished section has nothing left', () => {
+  const record = { scope: 'dated', groups: [{ id: 'g', title: 'G', rule: 'all', courses: [course('A 1')] }] };
+  assert.deepEqual(leftToDo(planProgress(record, null, ['A1']).sections[0]).items, []);
 });
 
 test('published totals parse numbers and ranges', () => {

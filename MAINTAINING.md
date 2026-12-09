@@ -23,8 +23,11 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 | `src/catalog.js`, `src/minors.js` | The schools, majors, catalog editions and minors offered in the form |
 | `src/resolve.js` | Picks the curriculum record for a major, admission term and minor |
 | `src/progress.js` | Pure progress engine: aliases, allocation, totals, evidence status |
-| `src/storage.js` | Reads and validates session storage |
-| `src/main.jsx`, `src/PlannerResults.jsx` | The interface |
+| `src/storage.js` | Reads and validates saved data (localStorage on the device; moves older session ticks into the course record once) |
+| `src/cgpa.js` | Pure CGPA rules: grade points, retakes, target average, standing |
+| `src/main.jsx` | App shell: Planner/CGPA navigation (`#/` and `#/cgpa`), the plan form, the shared course record |
+| `src/PlannerResults.jsx` | Checklist, What’s left, other courses, sources |
+| `src/CgpaPage.jsx` | CGPA calculator and next-semester planner |
 | `src/*-curricula.js` | Hand-checked curriculum data, transcribed from IUB sources |
 | `src/data/iub/` | Generated snapshot of IUB’s published program data. Never edit by hand |
 | `src/import/` | Turns the snapshot into checklists: edition dates (`editions.js`), rule reading (`rules.js`), records (`build.js`), program map (`programs.js`) |

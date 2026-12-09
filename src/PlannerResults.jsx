@@ -1,5 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
-import { planProgress } from './progress.js';
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
+import { planProgress, leftToDo } from './progress.js';
+import { formatGpa, isUnfinished } from './cgpa.js';
+import { formatCode } from './import/rules.js';
 
 const statusLabels = {
   verified: 'Confirmed',
@@ -9,7 +11,12 @@ const statusLabels = {
   none: 'No checklist yet',
 };
 
+// Grades on record that mean a course is not done yet (F, W, I, U, Y), by course key.
+const UnfinishedContext = createContext(new Map());
+const unfinishedNotes = { F: 'F on record · retake needed', W: 'Withdrawn (W) · not finished', I: 'Incomplete (I) · not finished', U: 'Unsatisfactory (U) · retake needed', Y: 'Audited (Y) · no credit' };
+
 const range = ({ min, max }) => (min === max ? `${min}` : `${min}–${max}`);
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 function SummaryCard({ label, section, empty }) {
   const { totals, published, remaining, unmapped, status, estimate, hasTarget, pendingCredits } = section;
@@ -41,7 +48,8 @@ function SummaryCard({ label, section, empty }) {
 }
 
 function CourseRow({ course, toggleCourse }) {
-  const note = {
+  const unfinished = useContext(UnfinishedContext).get(course.key);
+  const note = !course.marked && unfinished ? unfinishedNotes[unfinished] : {
     elsewhere: `Counted in ${course.countedIn}`,
     pending: 'Counted toward your degree · needs approval to count here',
     overflow: 'Over this group’s limit · not counted here',
@@ -50,9 +58,9 @@ function CourseRow({ course, toggleCourse }) {
   return (
     <li>
       <label className={course.marked ? 'course-row completed-row' : 'course-row'}>
-        <input type="checkbox" checked={course.marked} onChange={() => toggleCourse(course.key)}/>
+        <input type="checkbox" checked={course.marked} onChange={() => toggleCourse(course)}/>
         <span className="course-code">{course.code}{course.aliases?.length ? <small>also {course.aliases.join(', ')}</small> : null}</span>
-        <span className="course-title">{course.title}{note && <small className={`row-note row-${course.status}`}>{note}</small>}</span>
+        <span className="course-title">{course.title}{note && <small className={`row-note row-${!course.marked && unfinished ? 'pending' : course.status}`}>{note}</small>}</span>
         <span className="course-credits">{course.credits} cr</span>
       </label>
     </li>
@@ -131,6 +139,169 @@ function cluster(items) {
   return output.map((entry) => (entry.cluster && entry.items.length === 1 ? entry.items[0] : entry));
 }
 
+// ---- What's left -------------------------------------------------------------
+
+function LeftItem({ item, toggleCourse }) {
+  const [showAll, setShowAll] = useState(false);
+  const required = item.kind === 'required';
+  const rows = required || showAll ? item.courses : [];
+
+  return (
+    <li className={`left-item left-${item.kind}`}>
+      <div className="left-head">
+        <h4>{item.title}</h4>
+        <span className={required ? 'left-badge left-badge-required' : 'left-badge'}>
+          {required ? `${plural(item.courses.length, 'course')} · ${item.creditsLeft} cr` : `Pick ${item.creditsLeft} more cr`}
+        </span>
+      </div>
+      {!required && item.subset && <p className="left-hint"><strong>Must include {item.subset.credits} cr from {item.subset.from.join(', ')}.</strong></p>}
+      {(item.reference || item.confidence === 'pattern') && <p className="left-hint left-caveat">
+        {item.reference ? 'From an undated or reference catalog. ' : ''}{item.confidence === 'pattern' ? 'Rule read from IUB’s wording; check with your advisor.' : ''}
+      </p>}
+      {rows.length > 0 && <ul className="course-list">
+        {rows.map((course) => <CourseRow key={course.key} course={course} toggleCourse={toggleCourse}/>)}
+      </ul>}
+      {!required && (
+        <button type="button" className="text-button left-more" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Hide options' : `Show ${plural(item.courses.length, 'option')}`}
+        </button>
+      )}
+    </li>
+  );
+}
+
+function leftAsText(label, left, section) {
+  const lines = [`${label}: ${left.creditsLeft} cr left in listed requirements`];
+  const ordered = [...left.items.filter(({ kind }) => kind === 'required'), ...left.items.filter(({ kind }) => kind !== 'required')];
+  for (const item of ordered) {
+    if (item.kind === 'required') {
+      lines.push(`- ${item.title} (required): ${item.courses.map(({ code }) => code).join(', ')}`);
+    } else {
+      lines.push(`- ${item.title}: pick ${item.creditsLeft} more cr${item.subset ? `, including ${item.subset.credits} cr from ${item.subset.from.join('/')}` : ''}`);
+    }
+  }
+  if (section.unmapped > 0) lines.push(`- Plus about ${section.unmapped} cr IUB lists without a course list`);
+  if (left.unclear.length) lines.push(`- Not confirmed: ${left.unclear.map(({ title }) => title).join('; ')}`);
+  return lines.join('\n');
+}
+
+function LeftSection({ label, section, toggleCourse }) {
+  const left = leftToDo(section);
+  const choose = left.items.filter(({ kind }) => kind === 'choose');
+  // Courses you must take come first; choices follow.
+  const ordered = [...left.items.filter(({ kind }) => kind === 'required'), ...choose];
+  if (!section.groups.length) {
+    return <section className="left-section"><h3>{label}</h3><p className="checklist-note">IUB hasn’t published a course list for this yet, so CreditMap can’t list what’s left.</p></section>;
+  }
+  return (
+    <section className="left-section" aria-label={`${label}: what's left`}>
+      <div className="left-section-head">
+        <h3>{label}</h3>
+        <p>
+          {left.items.length === 0 ? 'Every listed requirement is done.' : <>
+            {left.requiredCourses > 0 && <>{plural(left.requiredCourses, 'required course')}</>}
+            {left.requiredCourses > 0 && choose.length > 0 && ' + '}
+            {choose.length > 0 && <>{plural(choose.length, 'choice')}</>}
+            {' · '}<strong>{left.creditsLeft} cr</strong> left in listed requirements
+          </>}
+        </p>
+      </div>
+      {left.items.length > 0 && <ol className="left-list">
+        {ordered.map((item) => <LeftItem key={item.id} item={item} toggleCourse={toggleCourse}/>)}
+      </ol>}
+      {section.unmapped > 0 && <p className="left-note">Plus about <strong>{section.unmapped} cr</strong> that IUB counts in the total but doesn’t list as courses here, such as a minor, internship or project. Check these with your advisor.</p>}
+      {section.pendingCredits > 0 && <p className="left-note">{section.pendingCredits} cr already counted toward your degree also appear here; they need written approval to count twice.</p>}
+      {left.unclear.length > 0 && <details className="left-note left-unclear">
+        <summary>{plural(left.unclear.length, 'part')} IUB hasn’t confirmed</summary>
+        <p>IUB’s page lists these courses without a rule CreditMap can count. Ask your advisor which you need:</p>
+        <ul>{left.unclear.map(({ id, title, courses }) => <li key={id}><strong>{title}</strong>: {plural(courses.length, 'course')}</li>)}</ul>
+      </details>}
+    </section>
+  );
+}
+
+// Copies text, falling back to the older copy command where the Clipboard API is blocked.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    let done = false;
+    try {
+      done = document.execCommand('copy');
+    } catch {
+      done = false;
+    }
+    area.remove();
+    return done;
+  }
+}
+
+function LeftView({ degreeSection, minorSection, minor, toggleCourse, checkedCount }) {
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState('');
+
+  async function copyList() {
+    const text = [
+      leftAsText('Degree', leftToDo(degreeSection), degreeSection),
+      ...(minor ? [leftAsText(`${minor.name} minor`, leftToDo(minorSection), minorSection)] : []),
+    ].join('\n\n');
+    if (await copyText(text)) {
+      setManual('');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      // Copying is blocked here: show the list so it can be copied by hand.
+      setManual(text);
+    }
+  }
+
+  return (
+    <div className="left-view">
+      <div className="left-toolbar">
+        <p className="checklist-note">{checkedCount ? 'Only what you still need. Tick a course here when you finish it.' : 'Nothing ticked yet, so this is everything. Tick finished courses in the Degree tab, or right here.'}</p>
+        <button type="button" className="button-secondary" onClick={copyList}>{copied ? 'Copied ✓' : 'Copy list'}</button>
+      </div>
+      {manual && <div className="manual-copy">
+        <label htmlFor="manual-copy">This browser blocked copying. Select the list below and copy it.</label>
+        <textarea id="manual-copy" readOnly value={manual} rows={Math.min(14, manual.split('\n').length + 1)} onFocus={(event) => event.target.select()} ref={(node) => node?.select()}/>
+        <button type="button" className="text-button" onClick={() => setManual('')}>Close</button>
+      </div>}
+      <LeftSection label="Degree" section={degreeSection} toggleCourse={toggleCourse}/>
+      {minor && <LeftSection label={`${minor.name} minor`} section={minorSection} toggleCourse={toggleCourse}/>}
+    </div>
+  );
+}
+
+// ---- Courses outside the checklist (for example from a previous major) --------
+
+function OutsideCourses({ courses, removeCourse }) {
+  if (!courses.length) return null;
+  return (
+    <section className="outside-courses" aria-labelledby="outside-title">
+      <h3 id="outside-title">Your other courses <span className="chip">{courses.length}</span></h3>
+      <p className="checklist-note">You ticked these elsewhere, for example under a previous major. They don’t count toward this checklist unless your department approves them, but they still count in your CGPA.</p>
+      <ul className="outside-list">
+        {courses.map(({ key, code, title, credits }) => (
+          <li key={key}>
+            <span className="course-code">{code}</span>
+            <span className="course-title">{title || ''}</span>
+            <span className="course-credits">{credits != null ? `${credits} cr` : ''}</span>
+            <button type="button" className="icon-button" aria-label={`Remove ${code}`} title="Remove" onClick={() => removeCourse(key)}>×</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Records({ degree, minorCurriculum, minor, recordsRef }) {
   const sources = [...new Map(
     [...(degree.sources ?? []), ...(minorCurriculum?.sources ?? [])].map((source) => [source.url, source])
@@ -161,8 +332,8 @@ function Records({ degree, minorCurriculum, minor, recordsRef }) {
   );
 }
 
-export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, toggleCourse, clearChecks }) {
-  const [view, setView] = useState('degree');
+export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa }) {
+  const [view, setView] = useState(() => (checked.length && degree.groups.length ? 'left' : 'degree'));
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const recordsRef = useRef(null);
@@ -175,16 +346,27 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
   const narrowed = Boolean(search) || filter !== 'all';
   const missingCount = new Set([...(degree.missing ?? []), ...(minorCurriculum?.missing ?? [])]).size;
 
-  const visible = section.groups.map((group) => ({
-    group,
-    rows: group.courses.filter((course) => {
-      if (filter === 'remaining' && course.marked) return false;
-      if (filter === 'done' && !course.marked) return false;
-      if (!search) return true;
-      return course.title.toLowerCase().includes(search)
-        || [course.code, ...(course.aliases ?? [])].some((entry) => entry.toLowerCase().replace(/\s/g, '').includes(compactSearch));
-    }),
-  })).filter(({ rows }) => rows.length > 0);
+  // Ticked courses that no group of this degree or minor lists.
+  const outside = useMemo(() => {
+    const listed = new Set(progress.sections.flatMap(({ groups }) => groups.flatMap(({ courses }) => courses.map(({ key }) => key))));
+    return Object.entries(myCourses)
+      .filter(([key]) => !listed.has(progress.identify(key)))
+      .map(([key, entry]) => ({ key, code: entry.code.includes(' ') ? entry.code : formatCode(entry.code), title: entry.title, credits: entry.credits }))
+      .sort((a, b) => a.code.localeCompare(b.code));
+  }, [myCourses, progress]);
+
+  const visible = section.groups
+    .filter((group) => !(filter === 'remaining' && group.complete))
+    .map((group) => ({
+      group,
+      rows: group.courses.filter((course) => {
+        if (filter === 'remaining' && course.marked) return false;
+        if (filter === 'done' && !course.marked) return false;
+        if (!search) return true;
+        return course.title.toLowerCase().includes(search)
+          || [course.code, ...(course.aliases ?? [])].some((entry) => entry.toLowerCase().replace(/\s/g, '').includes(compactSearch));
+      }),
+    })).filter(({ rows }) => rows.length > 0);
   const firstOpen = visible.findIndex(({ group }) => !group.complete);
   const entries = cluster(visible.map((item, index) => ({ ...item, open: narrowed || index === firstOpen })));
 
@@ -198,14 +380,14 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
     requestAnimationFrame(() => recordsRef.current?.focus());
   }
 
-  function confirmClear() {
-    if (window.confirm('Clear every ticked course for this major and intake?')) clearChecks();
-  }
+  const unfinished = useMemo(() => new Map(Object.entries(myCourses)
+    .filter(([, entry]) => isUnfinished(entry.grade))
+    .map(([key, entry]) => [progress.identify(key), entry.grade])), [myCourses, progress]);
 
   const groupProps = (item) => ({ group: item.group, rows: item.rows, toggleCourse, open: item.open });
 
   return (
-    <>
+    <UnfinishedContext.Provider value={unfinished}>
       <header className="results-heading">
         <h2 id="results-title">{program.name}</h2>
         <p>{term} intake{edition && <span className="edition"> · {edition}</span>}</p>
@@ -216,8 +398,11 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
         {minor && <SummaryCard label={`${minor.name} minor`} section={minorSection} empty="No published checklist for this minor yet."/>}
       </div>
       <p className="summary-foot">
-        <span>{progress.completedCount} {progress.completedCount === 1 ? 'course' : 'courses'} ticked · {progress.completedCredits} cr</span>
-        <button type="button" className="text-button" onClick={openRecords}>How these numbers work</button>
+        <span>{plural(progress.completedCount, 'course')} ticked · {progress.completedCredits} cr{outside.length > 0 && ` · ${outside.length} outside this checklist`}</span>
+        <span className="summary-links">
+          <a href="#/cgpa">{cgpa.cgpa !== null ? `CGPA ${formatGpa(cgpa.cgpa)}` : 'Add grades for your CGPA'}</a>
+          <button type="button" className="text-button" onClick={openRecords}>How these numbers work</button>
+        </span>
       </p>
       <p className="visually-hidden" aria-live="polite">
         {`Degree: ${degreeSection.hasTarget ? `${degreeSection.estimate ? 'about ' : ''}${range(degreeSection.remaining)} credits left` : 'no checklist'}.`}
@@ -225,6 +410,7 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
       </p>
 
       <nav className="view-nav" aria-label="Checklist views">
+        <button type="button" aria-pressed={view === 'left'} onClick={() => changeView('left')}>What’s left</button>
         <button type="button" aria-pressed={view === 'degree'} onClick={() => changeView('degree')}>Degree</button>
         {minor && <button type="button" aria-pressed={view === 'minor'} onClick={() => changeView('minor')}>Minor</button>}
         <button type="button" aria-pressed={view === 'records'} onClick={() => changeView('records')}>
@@ -232,7 +418,12 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
         </button>
       </nav>
 
-      {view === 'records' ? <Records degree={degree} minorCurriculum={minorCurriculum} minor={minor} recordsRef={recordsRef}/> : (
+      {view === 'records' && <Records degree={degree} minorCurriculum={minorCurriculum} minor={minor} recordsRef={recordsRef}/>}
+      {view === 'left' && <div className="checklist">
+        <LeftView degreeSection={degreeSection} minorSection={minorSection} minor={minor} toggleCourse={toggleCourse} checkedCount={checked.length}/>
+        <OutsideCourses courses={outside} removeCourse={removeCourse}/>
+      </div>}
+      {(view === 'degree' || view === 'minor') && (
         <div className="checklist">
           {section.groups.length > 0 && <div className="checklist-tools">
             <input type="search" className="course-search" aria-label="Search courses" placeholder="Find a course" value={query} onChange={(event) => setQuery(event.target.value)}/>
@@ -245,7 +436,7 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
           {activeRecord?.note && <details className="checklist-note-toggle"><summary>About this checklist</summary><p>{activeRecord.note}</p></details>}
           {section.groups.length === 0 && <p className="checklist-note">IUB hasn’t published the course list for this {view === 'minor' ? 'minor' : 'intake'} yet. <button type="button" className="text-button" onClick={openRecords}>See what’s missing</button></p>}
           <div role="status">
-            {narrowed && section.groups.length > 0 && visible.length === 0 && <p className="checklist-note">{search ? `No courses match “${query.trim()}”.` : filter === 'done' ? 'No courses ticked yet.' : 'Every listed course is ticked.'}</p>}
+            {narrowed && section.groups.length > 0 && visible.length === 0 && <p className="checklist-note">{search ? `No courses match “${query.trim()}”.` : filter === 'done' ? 'No courses ticked yet.' : 'Every listed requirement is done.'}</p>}
           </div>
           <div className="course-groups" key={view}>
             {entries.map((entry) => (entry.cluster ? (
@@ -254,9 +445,9 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
               </Cluster>
             ) : <Group key={`${entry.group.id}:${narrowed}`} {...groupProps(entry)}/>))}
           </div>
-          {checked.length > 0 && <p className="checklist-end"><button type="button" className="text-button quiet" onClick={confirmClear}>Clear all ticks</button></p>}
+          {view === 'degree' && <OutsideCourses courses={outside} removeCourse={removeCourse}/>}
         </div>
       )}
-    </>
+    </UnfinishedContext.Provider>
   );
 }

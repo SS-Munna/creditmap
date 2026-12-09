@@ -196,6 +196,41 @@ function buildSection(id, record, identify, completedKeys, claimed) {
   };
 }
 
+// The unfinished requirements of one section, as a to-do list:
+//   required: specific courses still needed
+//   choose:   credits still needed from a list (with any compulsory subset)
+// Groups without a countable rule are listed separately as `unclear`.
+export function leftToDo(section) {
+  const items = [];
+  const unclear = [];
+  for (const group of section.groups) {
+    const open = group.courses.filter((course) => !course.marked || course.status === 'pending');
+    if (!group.requirement) {
+      if (group.confidence === 'unclear' && open.length) unclear.push({ id: group.id, title: group.title, courses: open });
+      continue;
+    }
+    if (group.complete) continue;
+    const base = { id: group.id, title: group.title, creditsLeft: group.remaining, reference: group.reference, confidence: group.confidence };
+    if (group.rule === 'all') {
+      items.push({ ...base, kind: 'required', courses: open });
+    } else {
+      items.push({
+        ...base,
+        kind: 'choose',
+        courses: open,
+        subset: group.subsetShortfall > 0 ? { credits: group.subsetShortfall, from: group.options.requiredFrom } : null,
+      });
+    }
+  }
+  const required = items.filter(({ kind }) => kind === 'required');
+  return {
+    items,
+    unclear,
+    creditsLeft: items.reduce((sum, { creditsLeft }) => sum + creditsLeft, 0),
+    requiredCourses: required.reduce((sum, { courses }) => sum + courses.length, 0),
+  };
+}
+
 export function planProgress(major, minor, checked) {
   const identify = makeIdentify([major, minor]);
   const completedKeys = new Set(checked.map(identify));

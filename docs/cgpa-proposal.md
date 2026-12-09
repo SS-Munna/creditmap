@@ -1,6 +1,6 @@
 # CGPA and target-grade planner: proposal
 
-Status: **for discussion, not implemented.** Nothing here is built until the open decisions at the end are settled.
+Status: **built 9 December 2026**, with the student’s own design: ticked courses flow from the planner into a grade list. Decisions: show both the current CGPA and a next-semester projection with a target; start from ticked courses plus an Add-a-course form (no separate quick mode); latest retake grade counts for every term (it is in the Autumn 2021 Green Book too); a separate page in the header; data saved on the device. The effort preferences (Keep / Flexible / Prioritize) were not built; “Set grades to reach it” fills one grade for all planned courses instead.
 
 ## What it does
 
