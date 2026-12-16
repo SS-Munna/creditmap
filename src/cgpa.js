@@ -100,3 +100,143 @@ export function standing(cgpa) {
 }
 
 export const formatGpa = (value) => (value === null || !Number.isFinite(value) ? '—' : value.toFixed(2));
+
+// ---- Routes to a target CGPA ----------------------------------------------
+//
+// A route is the set of courses taken next semester (the planned courses plus any
+// retakes) and a grade for each that reaches the target. Retaking a course replaces
+// its old grade, so it adds quality points without adding CGPA credits.
+
+const tolerance = 1e-9;
+// Passing letters, lowest first: D, D+, ... A.
+const letters = gradeScale.filter(([, value]) => value >= 1).map(([grade, value]) => ({ grade, value })).reverse();
+
+// The lowest passing letter a course may be given: any pass for a new course, and
+// something better than the old grade for a retake. -1 when no letter improves it.
+function floorLevel(retakeOf) {
+  const old = gradePoint(retakeOf);
+  if (old === null) return 0;
+  return letters.findIndex(({ value }) => value > old + tolerance);
+}
+
+// Grades for the courses in a route that bring in at least `neededQuality` quality
+// points with the lowest top grade, then as many courses as possible one step lower.
+// taking: [{ key, credits, retakeOf? }] with credits > 0. Returns { key: grade } or null.
+export function assignGrades(taking, neededQuality) {
+  const floors = taking.map(({ retakeOf }) => floorLevel(retakeOf));
+  if (floors.some((floor) => floor < 0)) return null;
+  const quality = (levels) => levels.reduce((sum, level, index) => sum + letters[level].value * taking[index].credits, 0);
+  const enough = (levels) => quality(levels) + tolerance >= neededQuality;
+  let levels = null;
+  for (let top = 0; top < letters.length && !levels; top += 1) {
+    const candidate = floors.map((floor) => Math.max(floor, top));
+    if (enough(candidate)) levels = candidate;
+  }
+  if (!levels) return null;
+  // Lower one step where the target still holds, biggest courses first (most work saved).
+  const top = Math.max(...levels);
+  const order = taking.map((_, index) => index).sort((a, b) => taking[b].credits - taking[a].credits);
+  for (const index of order) {
+    if (levels[index] !== top || levels[index] === floors[index]) continue;
+    levels[index] -= 1;
+    if (!enough(levels)) levels[index] += 1;
+  }
+  return Object.fromEntries(taking.map(({ key }, index) => [key, letters[levels[index]].grade]));
+}
+
+// One route: the needed average over the courses taken, a grade for each, and the CGPA
+// that results. current: [{ key, credits, grade }]; taking: [{ key, credits, retakeOf? }].
+export function routeFor(current, taking, target) {
+  const keys = new Set(taking.map(({ key }) => key));
+  const kept = summarize(current.filter(({ key }) => !keys.has(key)));
+  const credits = taking.reduce((sum, course) => sum + course.credits, 0);
+  if (!credits || !Number.isFinite(target)) return null;
+  const totalCredits = kept.gpaCredits + credits;
+  const neededQuality = target * totalCredits - kept.quality;
+  const needed = neededQuality / credits;
+  const best = (kept.quality + 4 * credits) / totalCredits;
+  const retakes = taking.filter(({ retakeOf }) => retakeOf).length;
+  const base = { taking, credits, needed, best, retakes };
+  if (needed > 4 + tolerance) return { ...base, reachable: false };
+  const grades = assignGrades(taking, neededQuality);
+  if (!grades) return { ...base, reachable: false };
+  const earned = taking.reduce((sum, { key, credits: courseCredits }) => sum + gradePoint(grades[key]) * courseCredits, 0);
+  const levelOf = (grade) => letters.findIndex((letter) => letter.grade === grade);
+  const topLevel = Math.max(...Object.values(grades).map(levelOf));
+  const anyPass = taking.every(({ key, retakeOf }) => levelOf(grades[key]) === floorLevel(retakeOf));
+  return { ...base, reachable: true, grades, top: letters[topLevel].grade, topLevel, anyPass, cgpa: (kept.quality + earned) / totalCredits };
+}
+
+// Courses whose retake could raise the CGPA: a letter grade below A and some credits.
+export function retakeOptions(current, plannedKeys = new Set()) {
+  return current
+    .filter(({ key, credits, grade }) => !plannedKeys.has(key) && credits > 0 && gradePoint(grade) !== null && gradePoint(grade) < 4)
+    .sort((a, b) => gradePoint(a.grade) - gradePoint(b.grade) || b.credits - a.credits || a.key.localeCompare(b.key));
+}
+
+// Routes to a target next semester.
+//   current: finished courses [{ key, credits, grade }]
+//   planned: courses already planned [{ key, credits }] (a key in current is a retake)
+//   allowed: courses the student is willing to retake (from retakeOptions)
+//   maxCredits: optional limit on the semester's credits
+// Returns { routes: [{ label, ...route }], best } where best is the highest CGPA any
+// allowed route can reach. Routes run from fewest courses to easiest grades.
+export function findRoutes({ current, planned, target, allowed, maxCredits = null }) {
+  const gradeOf = new Map(current.map(({ key, grade }) => [key, grade]));
+  const base = planned.filter(({ credits }) => credits > 0).map(({ key, credits }) => ({ key, credits, retakeOf: gradeOf.get(key) }));
+  const plannedKeys = new Set(planned.map(({ key }) => key));
+  const options = allowed
+    .filter(({ key, credits, grade }) => !plannedKeys.has(key) && credits > 0 && gradePoint(grade) !== null && gradePoint(grade) < 4)
+    .map(({ key, credits, grade }) => ({ key, credits, retakeOf: grade }));
+  const fits = (list) => !maxCredits || list.reduce((sum, { credits }) => sum + credits, 0) <= maxCredits;
+
+  // Each prefix of an ordering is one possible route.
+  const prefixes = (order) => {
+    const out = [base];
+    let list = base;
+    for (const option of order) {
+      const next = [...list, option];
+      if (!fits(next)) continue;
+      list = next;
+      out.push(list);
+    }
+    return out.map((taking) => routeFor(current, taking, target)).filter(Boolean);
+  };
+  const gain = ({ credits, retakeOf }) => (4 - gradePoint(retakeOf)) * credits;
+  // Biggest gain first reaches the target with the fewest retakes.
+  const byGain = prefixes([...options].sort((a, b) => gain(b) - gain(a) || gradePoint(a.retakeOf) - gradePoint(b.retakeOf)));
+  // Lowest old grade first lowers the grades needed in every course.
+  const byGrade = prefixes([...options].sort((a, b) => gradePoint(a.retakeOf) - gradePoint(b.retakeOf) || b.credits - a.credits));
+
+  const best = Math.max(-Infinity, ...[...byGain, ...byGrade].map((route) => route.best));
+  const reachable = [...byGain, ...byGrade].filter((route) => route.reachable);
+  if (!reachable.length) return { routes: [], best: Number.isFinite(best) ? best : null };
+
+  // Keep routes no other route beats on both counts (retakes and top grade).
+  const better = (a, b) => a.retakes <= b.retakes && a.topLevel <= b.topLevel && (a.retakes < b.retakes || a.topLevel < b.topLevel || a.needed < b.needed - tolerance);
+  const seen = new Set();
+  const front = reachable
+    .filter((route) => !reachable.some((other) => other !== route && better(other, route)))
+    .filter((route) => {
+      const id = route.taking.map(({ key }) => key).sort().join('|');
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    })
+    .sort((a, b) => a.retakes - b.retakes || a.needed - b.needed);
+
+  const picked = front.length <= 3 ? front : [front[0], front[Math.floor((front.length - 1) / 2)], front.at(-1)];
+  const labels = picked.length === 1 ? ['Your route']
+    : picked.length === 2 ? ['Fewest courses', 'Easiest grades']
+    : ['Fewest courses', 'Balanced', 'Easiest grades'];
+  return { routes: picked.map((route, index) => ({ ...route, label: labels[index] })), best };
+}
+
+// The average needed over the credits left to graduate (no retakes).
+export function graduationAverage(current, creditsLeft, target) {
+  if (!creditsLeft || creditsLeft <= 0) return null;
+  const now = summarize(current);
+  const total = now.gpaCredits + creditsLeft;
+  const needed = (target * total - now.quality) / creditsLeft;
+  return { needed, creditsLeft, best: (now.quality + 4 * creditsLeft) / total, reachable: needed <= 4 + tolerance, alreadyMet: needed <= 1 };
+}

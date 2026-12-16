@@ -6,7 +6,7 @@ import { semesters, getDegree, getMinor, describeDegree } from './resolve.js';
 import { makeIdentify, planProgress, leftToDo } from './progress.js';
 import { summarize, formatGpa, isUnfinished } from './cgpa.js';
 import {
-  storageKeys, emptyPlan, readSavedPlan, readPlanOpen, readMyCourses, readPlanned, readNumber, writeLocal, removeLocal,
+  storageKeys, emptyPlan, readSavedPlan, readPlanOpen, readMyCourses, readPlanned, readNumber, readRouteOptions, writeLocal, removeLocal,
 } from './storage.js';
 import PlannerResults from './PlannerResults.jsx';
 import CgpaPage from './CgpaPage.jsx';
@@ -25,6 +25,7 @@ function App() {
   const [planned, setPlanned] = useState(readPlanned);
   const [iras, setIras] = useState(() => readNumber(storageKeys.iras));
   const [target, setTarget] = useState(() => readNumber(storageKeys.target));
+  const [routeOptions, setRouteOptions] = useState(readRouteOptions);
   const [submitted, setSubmitted] = useState(readPlanOpen);
   const [editing, setEditing] = useState(() => !readPlanOpen());
   const resultsRef = useRef(null);
@@ -62,15 +63,19 @@ function App() {
     return index;
   }, [degree, minorCurriculum, identify]);
 
-  // What's left in the selected plan, offered on the CGPA page for next semester.
-  const leftOptions = useMemo(() => {
-    if (!ready) return [];
+  // What's left in the selected plan, offered on the CGPA page for next semester, and
+  // the degree credits left (for a target by graduation).
+  const { leftOptions, creditsToGraduate } = useMemo(() => {
+    if (!ready) return { leftOptions: [], creditsToGraduate: null };
     const progress = planProgress(degree, minorCurriculum, checked);
     const [degreeSection, minorSection] = progress.sections;
-    return [
-      ...leftToDo(degreeSection).items.map((item) => ({ ...item, section: 'Degree' })),
-      ...(minor ? leftToDo(minorSection).items.map((item) => ({ ...item, section: 'Minor' })) : []),
-    ];
+    return {
+      leftOptions: [
+        ...leftToDo(degreeSection).items.map((item) => ({ ...item, section: 'Degree' })),
+        ...(minor ? leftToDo(minorSection).items.map((item) => ({ ...item, section: 'Minor' })) : []),
+      ],
+      creditsToGraduate: degreeSection.hasTarget ? degreeSection.remaining.min : null,
+    };
   }, [ready, degree, minorCurriculum, checked, minor]);
 
   const cgpa = useMemo(() => summarize(Object.entries(myCourses).map(([key, entry]) => ({
@@ -83,6 +88,7 @@ function App() {
   useEffect(() => writeLocal(storageKeys.planOpen, submitted), [submitted]);
   useEffect(() => writeLocal(storageKeys.iras, iras), [iras]);
   useEffect(() => writeLocal(storageKeys.target, target), [target]);
+  useEffect(() => writeLocal(storageKeys.routeOptions, routeOptions), [routeOptions]);
 
   useEffect(() => {
     const onHash = () => setPage(pageFromHash());
@@ -154,6 +160,7 @@ function App() {
     setPlanned({});
     setIras('');
     setTarget('');
+    setRouteOptions({ skip: [], maxCredits: null });
   }
 
   function skipToMain(event) {
@@ -193,6 +200,9 @@ function App() {
             courseIndex={courseIndex}
             identify={identify}
             leftOptions={leftOptions}
+            creditsToGraduate={creditsToGraduate}
+            routeOptions={routeOptions}
+            setRouteOptions={setRouteOptions}
             planLabel={ready ? `${program.shortName} · ${plan.semester} ${plan.year}` : ''}
             clearEverything={clearEverything}
           />

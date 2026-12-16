@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, combine, requiredAverage, gradeFor, standing, gradePoint, formatGpa, gradeCodes, isUnfinished } from '../src/cgpa.js';
+import { summarize, combine, requiredAverage, gradeFor, standing, gradePoint, formatGpa, gradeCodes, isUnfinished, assignGrades, routeFor, retakeOptions, findRoutes, graduationAverage } from '../src/cgpa.js';
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 
@@ -83,4 +83,82 @@ test('standing uses IUB’s thresholds', () => {
 test('isUnfinished: F, W, I, U and Y mean the course still needs doing; passing grades, P, S and no grade do not', () => {
   for (const grade of ['F', 'W', 'I', 'U', 'Y']) assert.equal(isUnfinished(grade), true, grade);
   for (const grade of ['A', 'B-', 'D', 'P', 'S', undefined, '']) assert.equal(isUnfinished(grade), false, String(grade));
+});
+
+// A student at 3.06: PHY 101 failed, MAT 104 at C+, the rest B to A.
+const record = Object.entries({
+  ANT101: ['A', 3], BDS109: ['A-', 3], CMN201: ['B+', 3], CSC101: ['B', 3], CSC101L: ['A', 1], ENG101: ['A', 3],
+  ENG102: ['B', 3], ENG105: ['B+', 3], ENV212: ['A-', 3], MAT104: ['C+', 3], PHY101: ['F', 3],
+}).map(([key, [grade, credits]]) => ({ key, grade, credits }));
+const nextTerm = [{ key: 'MAT212', credits: 3 }, { key: 'PHY102', credits: 3 }, { key: 'CSE203', credits: 3 }];
+const cgpaOf = (route) => summarize(combine(record, route.taking.map(({ key, credits }) => ({ key, credits, grade: route.grades[key] })))).cgpa;
+
+test('assignGrades: lowest top grade, then lowers the biggest courses one step where the target still holds', () => {
+  // 21 quality points over 6 credits: all at A- (22.2) is enough, B+ (19.8) is not; one course can drop to B+.
+  const grades = assignGrades([{ key: 'X', credits: 3 }, { key: 'Y', credits: 3 }], 21);
+  assert.deepEqual(Object.values(grades).sort(), ['A-', 'B+']);
+  // A retake must beat its old grade, even when a lower grade would do.
+  assert.equal(assignGrades([{ key: 'R', credits: 3, retakeOf: 'B' }], 0).R, 'B+');
+  // Nothing improves on an A.
+  assert.equal(assignGrades([{ key: 'R', credits: 3, retakeOf: 'A' }], 0), null);
+  // More than straight A's can give.
+  assert.equal(assignGrades([{ key: 'X', credits: 3 }], 13), null);
+});
+
+test('routeFor: a retake replaces the old grade, and the route really reaches the target', () => {
+  const route = routeFor(record, [...nextTerm, { key: 'PHY101', credits: 3, retakeOf: 'F' }], 3.4);
+  assert.equal(route.reachable, true);
+  assert.equal(route.retakes, 1);
+  assert.equal(route.credits, 12);
+  assert.ok(route.cgpa >= 3.4);
+  close(route.cgpa, cgpaOf(route));
+  assert.equal(routeFor(record, [], 3.4), null);
+  assert.equal(routeFor(record, [{ key: 'X', credits: 3 }], 3.9).reachable, false);
+});
+
+test('retakeOptions: letter grades below A with credits, lowest grade first, skipping planned courses', () => {
+  const keys = retakeOptions(record, new Set(['MAT104'])).map(({ key }) => key);
+  assert.deepEqual(keys.slice(0, 3), ['PHY101', 'CSC101', 'ENG102']);
+  assert.ok(!keys.includes('ANT101') && !keys.includes('MAT104') && !keys.includes('CSC101L'));
+});
+
+test('findRoutes: fewest courses first, easiest grades last, every route reaches the target', () => {
+  const { routes } = findRoutes({ current: record, planned: nextTerm, target: 3.4, allowed: retakeOptions(record) });
+  assert.deepEqual(routes.map(({ label }) => label), ['Fewest courses', 'Easiest grades']);
+  assert.deepEqual(routes[0].taking.filter(({ retakeOf }) => retakeOf).map(({ key }) => key), ['PHY101']);
+  assert.deepEqual(routes[1].taking.filter(({ retakeOf }) => retakeOf).map(({ key }) => key).sort(), ['MAT104', 'PHY101']);
+  assert.ok(routes[1].topLevel < routes[0].topLevel, 'the easier route needs a lower top grade');
+  for (const route of routes) assert.ok(cgpaOf(route) >= 3.4 - 1e-9, route.label);
+});
+
+test('findRoutes: no retakes when the planned courses are enough', () => {
+  const { routes } = findRoutes({ current: record, planned: nextTerm, target: 3.2, allowed: [] });
+  assert.equal(routes.length, 1);
+  assert.equal(routes[0].retakes, 0);
+});
+
+test('findRoutes: skipped courses are never retaken, and the credit limit holds', () => {
+  const allowed = retakeOptions(record).filter(({ key }) => key !== 'PHY101');
+  const { routes } = findRoutes({ current: record, planned: nextTerm, target: 3.4, allowed, maxCredits: 12 });
+  assert.ok(routes.length > 0);
+  for (const route of routes) {
+    assert.ok(!route.taking.some(({ key }) => key === 'PHY101'));
+    assert.ok(route.credits <= 12);
+  }
+});
+
+test('findRoutes: retakes alone can make a route, and an impossible target returns the best reachable CGPA', () => {
+  const alone = findRoutes({ current: record, planned: [], target: 3.4, allowed: retakeOptions(record) });
+  assert.ok(alone.routes.length > 0 && alone.routes.every(({ taking }) => taking.every(({ retakeOf }) => retakeOf)));
+  const impossible = findRoutes({ current: record, planned: nextTerm, target: 3.9, allowed: [] });
+  assert.equal(impossible.routes.length, 0);
+  close(impossible.best, (summarize(record).quality + 36) / 40);
+});
+
+test('graduationAverage: the average needed over the credits left', () => {
+  const now = summarize(record);
+  const goal = graduationAverage(record, 100, 3.5);
+  close(goal.needed, (3.5 * (now.gpaCredits + 100) - now.quality) / 100);
+  assert.equal(goal.reachable, true);
+  assert.equal(graduationAverage(record, 0, 3.5), null);
 });

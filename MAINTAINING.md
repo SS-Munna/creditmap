@@ -24,7 +24,7 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 | `src/resolve.js` | Picks the curriculum record for a major, admission term and minor |
 | `src/progress.js` | Pure progress engine: aliases, allocation, totals, evidence status |
 | `src/storage.js` | Reads and validates saved data (localStorage on the device; moves older session ticks into the course record once) |
-| `src/cgpa.js` | Pure CGPA rules: grade points, retakes, target average, standing |
+| `src/cgpa.js` | Pure CGPA rules: grade points, retakes, standing, and target routes (`findRoutes`: which retakes and grades reach a target) |
 | `src/main.jsx` | App shell: Planner/CGPA navigation (`#/` and `#/cgpa`), the plan form, the shared course record |
 | `src/PlannerResults.jsx` | Checklist, What’s left, other courses, sources |
 | `src/CgpaPage.jsx` | CGPA calculator and next-semester planner |

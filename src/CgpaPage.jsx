@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
-  gradeScale, otherGrades, summarize, combine, requiredAverage, gradeFor, standing, formatGpa,
+  gradeScale, otherGrades, summarize, combine, gradeFor, standing, formatGpa,
+  findRoutes, retakeOptions, graduationAverage,
 } from './cgpa.js';
 import { courseKey } from './progress.js';
 import { formatCode } from './import/rules.js';
@@ -11,6 +12,11 @@ const gradingNotice = 'https://iub.ac.bd/document/notification-regarding-grade-r
 const policyUpdate = 'https://iub.ac.bd/document/important-academic-policy-updates-a694112b-b8bb-4e85-99f3-d04940b8a8ef.pdf';
 
 const displayCode = (code) => (code.includes(' ') ? code : formatCode(code));
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+// Floor, so a CGPA just under a target never shows as the target.
+// Above this, a route card suggests setting a credit limit (not an IUB rule).
+const heavyLoad = 18;
+const floorGpa = (value) => (Math.floor(value * 100 + 1e-9) / 100).toFixed(2);
 
 function GradeSelect({ id, value, onChange, label, placeholder = 'Grade' }) {
   return (
@@ -93,11 +99,98 @@ function AddCourse({ onAdd, courseIndex, identify }) {
   );
 }
 
+// ---- Routes ---------------------------------------------------------------
+
+function RouteCard({ route, names, inUse, highlight, onUse, heavy }) {
+  const retakes = route.taking.filter(({ retakeOf }) => retakeOf);
+  const fresh = route.taking.filter(({ retakeOf }) => !retakeOf);
+  const tag = route.retakes === 0 ? 'No retakes' : route.label;
+  return (
+    <article className={`route-card${highlight ? ' route-highlight' : ''}${inUse ? ' route-in-use' : ''}`} aria-label={`${tag} route`}>
+      <header className="route-head">
+        <span className="route-tag">{tag}</span>
+        {inUse && <span className="route-using">In use ✓</span>}
+      </header>
+      <p className="route-summary">
+        {route.anyPass ? <>Any passing grade works</> : <>Top grade needed: <strong className="grade-pill">{route.top}</strong></>}
+      </p>
+      <p className="route-meta">
+        {[route.retakes ? plural(route.retakes, 'retake') : '', fresh.length ? plural(fresh.length, 'new course') : ''].filter(Boolean).join(' + ')} · {route.credits} cr
+      </p>
+      {heavy && <p className="route-warn">{route.credits} credits is a heavy semester. Set your own limit under Retakes.</p>}
+      <ul className="route-grades">
+        {[...retakes, ...fresh].map(({ key, retakeOf }) => (
+          <li key={key}>
+            <span className="route-course">
+              <span className="course-code">{names.get(key) ?? key}</span>
+              {retakeOf && <span className="retake-tag">retake · was {retakeOf}</span>}
+            </span>
+            <span className="grade-pill">{route.grades[key]}</span>
+          </li>
+        ))}
+      </ul>
+      <footer className="route-foot">
+        <span>CGPA after <strong>{formatGpa(route.cgpa)}</strong></span>
+        <button type="button" className={inUse ? 'button-secondary' : 'button'} onClick={onUse} disabled={inUse}>{inUse ? 'Using this' : 'Use this route'}</button>
+      </footer>
+    </article>
+  );
+}
+
+function RetakeDialog({ dialogRef, options, skip, maxCredits, onChange }) {
+  const skipped = new Set(skip);
+  const toggle = (key) => onChange({ skip: skipped.has(key) ? skip.filter((item) => item !== key) : [...skip, key], maxCredits });
+  return (
+    <dialog ref={dialogRef} className="retake-dialog" aria-labelledby="retake-title" onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      <form method="dialog" className="retake-body">
+        <header className="retake-head">
+          <h2 id="retake-title">Courses I can retake</h2>
+          <button type="submit" className="icon-button" aria-label="Close">×</button>
+        </header>
+        <p className="checklist-note">Untick any course you don’t want to retake, or that IUB won’t let you retake. Routes will never use an unticked course.</p>
+        {options.length === 0 ? <p className="checklist-note empty-block">No course can be raised by a retake: every graded course is an A, or has no credits.</p> : <>
+          <div className="retake-tools">
+            <button type="button" className="text-button" onClick={() => onChange({ skip: [], maxCredits })}>Allow all</button>
+            <button type="button" className="text-button" onClick={() => onChange({ skip: options.map(({ key }) => key), maxCredits })}>Allow none</button>
+            <span className="retake-count">{options.length - options.filter(({ key }) => skipped.has(key)).length} of {options.length} allowed</span>
+          </div>
+          <ul className="retake-list">
+            {options.map(({ key, code, title, credits, grade }) => (
+              <li key={key}>
+                <label>
+                  <input type="checkbox" checked={!skipped.has(key)} onChange={() => toggle(key)}/>
+                  <span className="retake-name"><span className="course-code">{code}</span><span className="course-title">{title}</span></span>
+                  <span className="retake-grade">{grade} · {credits} cr</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>}
+        <div className="retake-limit">
+          <label className="field-label" htmlFor="max-credits">Most credits I can take next semester</label>
+          <div className="target-row">
+            <input id="max-credits" className="iras-input" type="number" min="1" max="40" inputMode="numeric" placeholder="No limit" value={maxCredits ?? ''}
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                onChange({ skip, maxCredits: event.target.value === '' || !Number.isFinite(value) || value <= 0 ? null : Math.min(40, value) });
+              }}/>
+            <span className="checklist-note">Optional. Check your own load limit with your advisor.</span>
+          </div>
+        </div>
+        <footer className="retake-foot"><button type="submit" className="button">Done</button></footer>
+      </form>
+    </dialog>
+  );
+}
+
 export default function CgpaPage({
   myCourses, setMyCourses, planned, setPlanned, iras, setIras, target, setTarget, courseIndex, identify, leftOptions, planLabel, clearEverything,
+  creditsToGraduate, routeOptions, setRouteOptions,
 }) {
   const [filter, setFilter] = useState('all');
   const [pick, setPick] = useState('');
+  const [horizon, setHorizon] = useState('semester');
+  const dialogRef = useRef(null);
 
   const rows = useMemo(() => Object.entries(myCourses).map(([key, entry]) => {
     const info = courseIndex.get(identify(key));
@@ -117,6 +210,7 @@ export default function CgpaPage({
     title: entry.title ?? courseIndex.get(identify(key))?.title ?? '',
     credits: entry.credits ?? 3,
     grade: entry.grade ?? '',
+    auto: entry.auto === true,
     retakeOf: myCourses[key]?.grade ?? null,
   })), [planned, myCourses, courseIndex, identify]);
 
@@ -125,6 +219,7 @@ export default function CgpaPage({
   const needsGrade = rows.length - graded.length;
   const shown = filter === 'ungraded' ? rows.filter(({ grade }) => !grade) : rows;
   const state = standing(current.cgpa);
+  const [tab, setTab] = useState(graded.length ? 'target' : 'grades');
 
   const irasValue = Number(iras);
   const irasDiff = iras && Number.isFinite(irasValue) && current.cgpa !== null ? current.cgpa - irasValue : null;
@@ -133,7 +228,20 @@ export default function CgpaPage({
   const semester = summarize(plannedWithGrades);
   const after = summarize(combine(rows, plannedWithGrades));
   const targetValue = Number(target);
-  const goal = target && Number.isFinite(targetValue) && targetValue > 0 && targetValue <= 4 ? requiredAverage(rows, plannedRows, targetValue) : null;
+  const validTarget = target !== '' && Number.isFinite(targetValue) && targetValue > 0 && targetValue <= 4;
+
+  // Courses the student added themselves are fixed; suggested retakes (auto) are not.
+  const fixedPlanned = plannedRows.filter(({ auto }) => !auto);
+  const fixedKeys = new Set(fixedPlanned.map(({ key }) => key));
+  const options = useMemo(() => retakeOptions(rows, fixedKeys), [rows, planned]);
+  const skip = routeOptions.skip.filter((key) => options.some((option) => option.key === key));
+  const allowed = options.filter(({ key }) => !skip.includes(key));
+  const routeResult = useMemo(() => (validTarget && horizon === 'semester'
+    ? findRoutes({ current: rows, planned: fixedPlanned, target: targetValue, allowed, maxCredits: routeOptions.maxCredits })
+    : null), [validTarget, horizon, rows, planned, targetValue, routeOptions]);
+  const graduation = validTarget && horizon === 'graduation' && creditsToGraduate ? graduationAverage(rows, creditsToGraduate, targetValue) : null;
+  const names = new Map([...rows, ...plannedRows].map(({ key, code }) => [key, code]));
+  const alreadyThere = current.cgpa !== null && validTarget && current.cgpa >= targetValue;
 
   function update(key, field, value) {
     setMyCourses((previous) => ({ ...previous, [key]: { ...previous[key], [field]: value === '' ? undefined : value } }));
@@ -169,7 +277,7 @@ export default function CgpaPage({
     setPick('');
     if (!value) return;
     const [source, key] = value.split('|');
-    if (planned[key]) return;
+    if (planned[key] && !planned[key].auto) return;
     const fromLeft = leftOptions.flatMap(({ courses }) => courses).find((course) => course.key === key);
     const done = myCourses[key];
     const info = courseIndex.get(key);
@@ -179,11 +287,29 @@ export default function CgpaPage({
     setPlanned((previous) => ({ ...previous, [key]: entry }));
   }
 
-  function fillToTarget() {
-    if (!goal?.reachable || goal.alreadyMet) return;
-    const grade = gradeFor(goal.needed);
-    setPlanned((previous) => Object.fromEntries(Object.entries(previous).map(([key, entry]) => [key, { ...entry, grade }])));
+  // Put a route's courses and grades into next semester: suggested retakes from another
+  // route are swapped out; courses the student added stay.
+  function applyRoute(route) {
+    setPlanned((previous) => {
+      const next = {};
+      for (const [key, entry] of Object.entries(previous)) {
+        if (entry.auto && !route.grades[key]) continue;
+        next[key] = route.grades[key] ? { ...entry, grade: route.grades[key] } : entry;
+      }
+      for (const { key, credits } of route.taking) {
+        if (next[key]) continue;
+        const done = myCourses[key];
+        next[key] = { code: done.code, ...(done.title ? { title: done.title } : {}), credits, grade: route.grades[key], auto: true };
+      }
+      return next;
+    });
   }
+
+  const routeInUse = (route) => {
+    const autoKeys = plannedRows.filter(({ auto }) => auto).map(({ key }) => key).sort().join('|');
+    const routeAuto = route.taking.filter(({ key }) => !fixedKeys.has(key)).map(({ key }) => key).sort().join('|');
+    return autoKeys === routeAuto && route.taking.every(({ key }) => planned[key]?.grade === route.grades[key]);
+  };
 
   function finishSemester() {
     if (!plannedWithGrades.length) return;
@@ -198,34 +324,156 @@ export default function CgpaPage({
 
   // Required courses first, then choices, as in the planner's What's left tab.
   const leftGroups = leftOptions
-    .map((item) => ({ ...item, courses: item.courses.filter(({ key, marked }) => !marked && !planned[key]) }))
+    .map((item) => ({ ...item, courses: item.courses.filter(({ key, marked }) => !marked && (!planned[key] || planned[key].auto)) }))
     .filter(({ courses }) => courses.length)
     .sort((a, b) => (a.kind === 'required' ? 0 : 1) - (b.kind === 'required' ? 0 : 1));
 
+  const openDialog = () => dialogRef.current?.showModal();
+  const routes = routeResult?.routes ?? [];
+  const highlightIndex = routes.length - 1;
+
   return (
     <div className="cgpa-page">
-      <div className="intro cgpa-intro">
-        <h1>CGPA calculator</h1>
-        <p>Your finished courses come from the planner. Add each grade to see your CGPA, then plan next semester.</p>
-      </div>
-
-      <section className="panel cgpa-summary" aria-label="Your CGPA">
-        <Stat label="Your CGPA" value={formatGpa(current.cgpa)} note={current.cgpa === null ? 'Add grades below to calculate it' : `${current.gpaCredits} credits counted · ${graded.length} graded`} tone={state?.tone}/>
-        <Stat label="Credits earned" value={current.earned} note="Passed courses, including P and S"/>
-        <Stat label="Standing" value={state ? state.label : '—'} note={state?.note ?? 'Shown once you add grades'} tone={state?.tone}/>
-        <div className="cgpa-stat cgpa-iras">
+      <section className="cgpa-hero" aria-label="Your CGPA">
+        <div className="hero-main">
+          <h1 className="hero-label">Your CGPA</h1>
+          <p className={`hero-value${state ? ` tone-${state.tone}` : ''}`}>{formatGpa(current.cgpa)}</p>
+          <p className="hero-note">
+            {current.cgpa === null ? 'Add grades to calculate it.' : <>
+              {state && <span className={`hero-standing tone-${state.tone}`}>{state.label}</span>}
+              {` ${current.gpaCredits} credits counted · ${current.earned} earned`}
+            </>}
+          </p>
+        </div>
+        <div className="hero-side">
           <label className="cgpa-stat-label" htmlFor="iras">Check against iRAS</label>
           <input id="iras" className="iras-input" inputMode="decimal" placeholder="e.g. 3.42" value={iras} maxLength={4}
             onChange={(event) => setIras(event.target.value.replace(/[^0-9.]/g, ''))}/>
           <span className="cgpa-stat-note" role="status">
-            {irasDiff === null ? 'Optional: type your iRAS CGPA'
+            {irasDiff === null ? 'Optional: type the CGPA iRAS shows'
               : Math.abs(irasDiff) < 0.005 ? <span className="ok-text">Matches iRAS ✓</span>
-              : <span className="warn-text">Off by {Math.abs(irasDiff).toFixed(2)}. A missing course, a wrong grade or a retake entered twice is usually why.</span>}
+              : <span className="warn-text">Off by {Math.abs(irasDiff).toFixed(2)}. Usually a missing course, a wrong grade or a retake entered twice.</span>}
           </span>
         </div>
       </section>
 
-      <div className="cgpa-columns">
+      <nav className="cgpa-tabs" aria-label="CGPA views">
+        <button type="button" aria-pressed={tab === 'target'} onClick={() => setTab('target')}>Reach a target</button>
+        <button type="button" aria-pressed={tab === 'grades'} onClick={() => setTab('grades')}>
+          Your grades <span className="chip">{rows.length}</span>{needsGrade > 0 && <span className="chip chip-reference">{needsGrade} need a grade</span>}
+        </button>
+      </nav>
+
+      {tab === 'target' && <>
+        <section className="target-bar" aria-label="Target CGPA">
+          <label className="target-question" htmlFor="target">I want a CGPA of</label>
+          <input id="target" className="target-input" inputMode="decimal" placeholder="3.50" maxLength={4} value={target}
+            onChange={(event) => setTarget(event.target.value.replace(/[^0-9.]/g, ''))}/>
+          <div className="segmented" role="group" aria-label="When">
+            <button type="button" aria-pressed={horizon === 'semester'} onClick={() => setHorizon('semester')}>next semester</button>
+            <button type="button" aria-pressed={horizon === 'graduation'} onClick={() => setHorizon('graduation')}>by graduation</button>
+          </div>
+          {target && !validTarget && <p className="target-answer warn-text" role="status">Enter a CGPA from 0.01 to 4.00.</p>}
+        </section>
+
+        {horizon === 'graduation' ? (
+          <section className="panel graduation-panel" role="status">
+            {!validTarget ? <p className="checklist-note">Type the CGPA you want to graduate with.</p>
+              : !creditsToGraduate ? <p className="checklist-note">Pick your major and intake in the <a href="#/">planner</a> so CreditMap knows how many credits you have left.</p>
+              : <>
+                <p className="graduation-answer">
+                  {graduation.alreadyMet ? <>With about <strong>{graduation.creditsLeft} credits</strong> left, any passing grade keeps you at {targetValue.toFixed(2)} or above.</>
+                    : graduation.reachable ? <>With about <strong>{graduation.creditsLeft} credits</strong> left, you need an average of <strong>{graduation.needed.toFixed(2)}</strong>: about <span className="grade-pill">{gradeFor(graduation.needed)}</span> in every remaining course.</>
+                    : <>Not reachable with new courses alone: straight A’s in your ~{graduation.creditsLeft} remaining credits end at <strong>{floorGpa(graduation.best)}</strong>.</>}
+                </p>
+                <p className="checklist-note">Retakes lower what you need, because they replace old grades without adding credits. Switch to <button type="button" className="text-button" onClick={() => setHorizon('semester')}>next semester</button> to see routes with retakes. Credits left come from the planner and are an estimate.</p>
+              </>}
+          </section>
+        ) : (
+          <div className="route-layout">
+            <section className="panel routes-panel" aria-labelledby="routes-title">
+              <div className="panel-head">
+                <h2 id="routes-title">{validTarget ? `Ways to reach ${targetValue.toFixed(2)}` : 'Ways to reach your target'}</h2>
+                <button type="button" className="button-secondary" onClick={openDialog}>
+                  Retakes: {allowed.length} of {options.length} allowed{routeOptions.maxCredits ? ` · max ${routeOptions.maxCredits} cr` : ''}
+                </button>
+              </div>
+              <div role="status">
+                {!validTarget ? <p className="checklist-note empty-block">Type a target above. CreditMap then works out the grades you need next semester, and which retakes make it easier.</p>
+                  : alreadyThere && fixedPlanned.length === 0 ? <p className="checklist-note empty-block">You’re already at {formatGpa(current.cgpa)}. Add next semester’s courses to see the grades that keep you at {targetValue.toFixed(2)}.</p>
+                  : routes.length === 0 ? (
+                    <div className="route-none">
+                      <p><strong>Not reachable next semester.</strong> {routeResult?.best != null ? <>The most you could reach with these courses and retakes is <strong>{floorGpa(routeResult.best)}</strong>.</> : 'Add courses you plan to take, or allow some retakes.'}</p>
+                      <p className="checklist-note">Try allowing more retakes, raising your credit limit, adding courses, or switching to <button type="button" className="text-button" onClick={() => setHorizon('graduation')}>by graduation</button>.</p>
+                    </div>
+                  ) : <>
+                    <p className="checklist-note route-intro">
+                      {routes.length > 1 ? 'Fewer courses means higher grades; more retakes means lower grades everywhere. Pick what suits you.' : 'Only one route works with your current choices.'}
+                    </p>
+                    <div className="route-grid">
+                      {routes.map((route, index) => (
+                        <RouteCard key={route.label} route={route} names={names} highlight={index === highlightIndex && routes.length > 1}
+                          heavy={!routeOptions.maxCredits && route.credits > heavyLoad}
+                          inUse={routeInUse(route)} onUse={() => applyRoute(route)}/>
+                      ))}
+                    </div>
+                  </>}
+              </div>
+              <p className="checklist-note route-fineprint">Grades are what you’d need, not a prediction. Retakes count only their latest grade (Green Book).</p>
+            </section>
+
+            <section className="panel semester-panel" aria-labelledby="plan-title">
+              <div className="panel-head">
+                <h2 id="plan-title">Next semester</h2>
+              </div>
+              <label className="field-label" htmlFor="plan-pick">Add a course you’ll take</label>
+              <select id="plan-pick" className="plan-pick" value={pick} onChange={(event) => addPlanned(event.target.value)}>
+                <option value="">{leftGroups.length ? 'Choose from what’s left…' : rows.length ? 'Choose a course to retake…' : 'Set up your plan first'}</option>
+                {leftGroups.map((item) => (
+                  <optgroup key={`${item.section}:${item.id}`} label={`${item.section} · ${item.title}${item.kind === 'choose' ? ` (pick ${item.creditsLeft} cr)` : ''}`}>
+                    {item.courses.map((course) => <option key={course.key} value={`left|${course.key}`}>{course.code} · {course.title} ({course.credits} cr)</option>)}
+                  </optgroup>
+                ))}
+                {rows.length > 0 && <optgroup label="Retake a finished course (always included)">
+                  {rows.filter(({ key }) => !planned[key] || planned[key].auto).map((row) => <option key={row.key} value={`retake|${row.key}`}>{row.code}{row.grade ? ` · now ${row.grade}` : ''}</option>)}
+                </optgroup>}
+              </select>
+              {!planLabel && <p className="form-hint">Pick your major and intake in the <a href="#/">planner</a> to choose from what’s left.</p>}
+
+              {plannedRows.length === 0 ? <p className="checklist-note empty-block">Add the courses you plan to take. Routes then add retakes for you when they help.</p> : <>
+                <table className="grade-table plan-table">
+                  <thead><tr><th scope="col">Course</th><th scope="col">Credits</th><th scope="col">Expected</th><th scope="col"><span className="visually-hidden">Remove</span></th></tr></thead>
+                  <tbody>
+                    {plannedRows.map((row) => (
+                      <tr key={row.key}>
+                        <th scope="row">
+                          <span className="course-code">{row.code}</span>
+                          <span className="course-title">{row.title}</span>
+                          {row.retakeOf && <small className="row-note row-pending">{row.auto ? 'Suggested retake' : 'Retake'}: replaces {row.retakeOf}</small>}
+                        </th>
+                        <td><CreditsInput value={row.credits} onChange={(value) => updatePlanned(row.key, 'credits', value)} label={`Credits for ${row.code}`}/></td>
+                        <td><GradeSelect value={row.grade} onChange={(value) => updatePlanned(row.key, 'grade', value)} label={`Expected grade for ${row.code}`} placeholder="Expected"/></td>
+                        <td><button type="button" className="icon-button" aria-label={`Remove ${row.code}`} title="Remove" onClick={() => removePlanned(row.key)}>×</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div className="plan-results" role="status">
+                  <Stat label="Semester GPA" value={formatGpa(semester.cgpa)} note={plannedWithGrades.length < plannedRows.length ? 'Pick an expected grade for each' : `${semester.gpaCredits} credits`}/>
+                  <Stat label="CGPA after" value={formatGpa(after.cgpa)} note={current.cgpa !== null && after.cgpa !== null ? `${after.cgpa >= current.cgpa ? '+' : ''}${(after.cgpa - current.cgpa).toFixed(2)} from now` : ''} tone={standing(after.cgpa)?.tone}/>
+                </div>
+
+                {plannedWithGrades.length > 0 && <p className="checklist-end">
+                  <button type="button" className="text-button" onClick={finishSemester}>Semester finished? Move these grades to your courses</button>
+                </p>}
+              </>}
+            </section>
+          </div>
+        )}
+      </>}
+
+      {tab === 'grades' && (
         <section className="panel cgpa-courses" aria-labelledby="my-courses-title">
           <div className="panel-head">
             <h2 id="my-courses-title">Your courses <span className="chip">{rows.length}</span></h2>
@@ -234,6 +482,7 @@ export default function CgpaPage({
               <button type="button" aria-pressed={filter === 'ungraded'} onClick={() => setFilter('ungraded')}>Needs grade{needsGrade ? ` (${needsGrade})` : ''}</button>
             </div>}
           </div>
+          <p className="checklist-note grades-intro">Courses you tick in the planner appear here. Pick the latest grade for each; for a retake, only the latest grade counts.</p>
           {rows.length === 0 ? (
             <p className="checklist-note empty-block">No courses yet. Tick finished courses in the <a href="#/">planner</a>, or add them below.</p>
           ) : (
@@ -253,74 +502,13 @@ export default function CgpaPage({
             </table>
           )}
           <h3 className="sub-title">Add a course</h3>
-          <p className="checklist-note">For courses the planner doesn’t list: an F you haven’t retaken yet, a free elective, or a course from another major. For a retake, enter only the latest grade.</p>
+          <p className="checklist-note">For courses the planner doesn’t list: an F you haven’t retaken yet, a free elective, or a course from another major.</p>
           <AddCourse onAdd={addCourse} courseIndex={courseIndex} identify={identify}/>
+          {graded.length > 0 && <p className="checklist-end"><button type="button" className="text-button" onClick={() => setTab('target')}>Next: set a target CGPA →</button></p>}
         </section>
+      )}
 
-        <section className="panel cgpa-plan" aria-labelledby="plan-title">
-          <div className="panel-head">
-            <h2 id="plan-title">Plan next semester</h2>
-          </div>
-          <label className="field-label" htmlFor="plan-pick">Add a course</label>
-          <select id="plan-pick" className="plan-pick" value={pick} onChange={(event) => addPlanned(event.target.value)}>
-            <option value="">{leftGroups.length ? 'Choose from what’s left…' : rows.length ? 'Choose a course to retake…' : 'Set up your plan first'}</option>
-            {leftGroups.map((item) => (
-              <optgroup key={`${item.section}:${item.id}`} label={`${item.section} · ${item.title}${item.kind === 'choose' ? ` (pick ${item.creditsLeft} cr)` : ''}`}>
-                {item.courses.map((course) => <option key={course.key} value={`left|${course.key}`}>{course.code} · {course.title} ({course.credits} cr)</option>)}
-              </optgroup>
-            ))}
-            {rows.length > 0 && <optgroup label="Retake a finished course">
-              {rows.filter(({ key }) => !planned[key]).map((row) => <option key={row.key} value={`retake|${row.key}`}>{row.code}{row.grade ? ` · now ${row.grade}` : ''}</option>)}
-            </optgroup>}
-          </select>
-          {!planLabel && <p className="form-hint">Pick your major and intake in the <a href="#/">planner</a> to choose from what’s left.</p>}
-
-          {plannedRows.length > 0 && <>
-            <table className="grade-table plan-table">
-              <thead><tr><th scope="col">Course</th><th scope="col">Credits</th><th scope="col">Expected</th><th scope="col"><span className="visually-hidden">Remove</span></th></tr></thead>
-              <tbody>
-                {plannedRows.map((row) => (
-                  <tr key={row.key}>
-                    <th scope="row">
-                      <span className="course-code">{row.code}</span>
-                      <span className="course-title">{row.title}</span>
-                      {row.retakeOf && <small className="row-note row-pending">Retake: replaces {row.retakeOf}</small>}
-                    </th>
-                    <td><CreditsInput value={row.credits} onChange={(value) => updatePlanned(row.key, 'credits', value)} label={`Credits for ${row.code}`}/></td>
-                    <td><GradeSelect value={row.grade} onChange={(value) => updatePlanned(row.key, 'grade', value)} label={`Expected grade for ${row.code}`} placeholder="Expected"/></td>
-                    <td><button type="button" className="icon-button" aria-label={`Remove ${row.code}`} title="Remove" onClick={() => removePlanned(row.key)}>×</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div className="plan-results" role="status">
-              <Stat label="Semester GPA" value={formatGpa(semester.cgpa)} note={plannedWithGrades.length < plannedRows.length ? 'Pick expected grades for all courses' : `${semester.gpaCredits} credits`}/>
-              <Stat label="CGPA after" value={formatGpa(after.cgpa)} note={current.cgpa !== null && after.cgpa !== null ? `${after.cgpa >= current.cgpa ? '+' : ''}${(after.cgpa - current.cgpa).toFixed(2)} from now` : ''} tone={standing(after.cgpa)?.tone}/>
-            </div>
-
-            <div className="target-box">
-              <label className="field-label" htmlFor="target">Target CGPA after this semester</label>
-              <div className="target-row">
-                <input id="target" className="iras-input" inputMode="decimal" placeholder="e.g. 3.50" maxLength={4} value={target}
-                  onChange={(event) => setTarget(event.target.value.replace(/[^0-9.]/g, ''))}/>
-                {goal?.reachable && !goal.alreadyMet && <button type="button" className="button-secondary" onClick={fillToTarget}>Set grades to reach it</button>}
-              </div>
-              {target && !goal && <p className="target-answer warn-text" role="status">Enter a target CGPA from 0.01 to 4.00.</p>}
-              {goal && <p className="target-answer" role="status">
-                {goal.alreadyMet ? `You’re already there: you stay at ${targetValue.toFixed(2)} or above whatever grades you get in these ${goal.plannedCredits} credits.`
-                  : goal.reachable ? <>You need an average of <strong>{goal.needed.toFixed(2)}</strong> over these {goal.plannedCredits} credits, about <strong>{gradeFor(goal.needed)}</strong> in each.</>
-                  : <>Not reachable this semester: straight A’s would bring you to <strong>{(Math.floor(goal.best * 100) / 100).toFixed(2)}</strong>. Add more courses or plan across more semesters.</>}
-              </p>}
-            </div>
-
-            {plannedWithGrades.length > 0 && <p className="checklist-end">
-              <button type="button" className="text-button" onClick={finishSemester}>Semester finished? Move these grades to your courses</button>
-            </p>}
-          </>}
-          {plannedRows.length === 0 && <p className="checklist-note empty-block">Add the courses you plan to take. Pick expected grades to see your semester GPA, your CGPA after, and what you need for a target.</p>}
-        </section>
-      </div>
+      <RetakeDialog dialogRef={dialogRef} options={options} skip={skip} maxCredits={routeOptions.maxCredits} onChange={setRouteOptions}/>
 
       <section className="panel cgpa-rules" aria-labelledby="rules-title">
         <details>
@@ -336,6 +524,7 @@ export default function CgpaPage({
               <li><strong>F</strong> counts as 0.00 until you retake the course, and stays on your transcript.</li>
               <li><strong>W, I, P, S, U and Y</strong> are listed at 0 points. IUB doesn’t say whether they count in the CGPA’s credits, so CreditMap leaves them out. An <strong>I</strong> turns into an F if the work isn’t finished by the end of the next semester.</li>
               <li><strong>Changed major?</strong> Your transcript keeps every course, so CreditMap counts them all. IUB’s Green Book doesn’t say how courses from a previous major are treated; ask the Registrar if your iRAS CGPA differs.</li>
+              <li><strong>Routes</strong> only do the arithmetic. Whether a course can be retaken, and how many credits you may take, is up to IUB and your advisor.</li>
               <li>IUB needs a CGPA of at least <strong>2.00</strong> to graduate; below 2.00 means probation. Honours at graduation: Cum Laude 3.60–3.79, Magna 3.80–3.94, Summa 3.95+.</li>
               <li>CreditMap shows two decimals. iRAS is the official figure.</li>
             </ul>

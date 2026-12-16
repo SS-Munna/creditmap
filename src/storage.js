@@ -16,6 +16,7 @@ export const storageKeys = {
   planned: 'creditmap:planned',
   iras: 'creditmap:iras-cgpa',
   target: 'creditmap:target-cgpa',
+  routeOptions: 'creditmap:route-options',
   legacyChecks: 'creditmap:course-checks',
 };
 
@@ -88,6 +89,8 @@ export function sanitizeCourses(saved) {
       ...(typeof entry.title === 'string' && entry.title.trim() ? { title: entry.title.trim().slice(0, 120) } : {}),
       ...(Number.isFinite(credits) && credits >= 0 && credits <= 12 ? { credits } : {}),
       ...(gradeCodes.includes(entry.grade) ? { grade: entry.grade } : {}),
+      // Planned only: a retake that a target route suggested, not one the student added.
+      ...(entry.auto === true ? { auto: true } : {}),
     };
   }
   return courses;
@@ -109,4 +112,13 @@ export const readPlanned = () => sanitizeCourses(readLocal(storageKeys.planned))
 export function readNumber(key) {
   const value = readLocal(key);
   return typeof value === 'string' ? value.slice(0, 6) : '';
+}
+
+// Target-route settings: courses the student won't retake, and an optional credit limit.
+export function readRouteOptions() {
+  const saved = readLocal(storageKeys.routeOptions);
+  if (!isRecord(saved)) return { skip: [], maxCredits: null };
+  const skip = Array.isArray(saved.skip) ? [...new Set(saved.skip.filter((key) => typeof key === 'string').map(courseKey))] : [];
+  const limit = Number(saved.maxCredits);
+  return { skip, maxCredits: saved.maxCredits != null && Number.isFinite(limit) && limit > 0 && limit <= 40 ? limit : null };
 }

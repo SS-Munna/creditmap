@@ -70,7 +70,7 @@ Warm neutral surfaces, dark text and fine borders carry the hierarchy. One fores
 - **Filters**: search plus an All / Left / Done segmented control. Left also hides finished groups.
 - **What’s left tab** (first tab once anything is ticked): per section, required courses first as checkable rows with a green “N courses · X cr” badge, then choices with a grey “Pick X more cr” badge whose options open on demand. Unlisted credits and unconfirmed parts sit in grey notes at the end. Copy list gives a plain-text version.
 - **Header navigation**: Planner and CGPA links; the CGPA link carries the current CGPA as a badge.
-- **CGPA page**: four stats (CGPA, credits earned, standing, iRAS check), a grade table with editable credits and grade dropdowns (ungraded rows tinted amber), Add a course, and a next-semester planner with semester GPA, CGPA after and a target calculator. On phones table rows stack: course on top, credits and grade below.
+- **CGPA page**: a hero card (big CGPA, standing pill, iRAS check) and two tabs. **Reach a target** opens with a green target bar (“I want a CGPA of [3.50] next semester | by graduation”). Below it, route cards (Fewest courses / Balanced / Easiest grades; the easiest is outlined) list each course with the grade needed as a green pill and retakes tagged in amber, with “Use this route”. A “Retakes: N of M allowed” button opens a modal window to untick courses the student won’t retake and set a credit limit. The Next semester panel lists planned courses with expected grades, semester GPA and CGPA after. **Your grades** holds the grade table and Add a course. On phones everything stacks and table rows show course on top, credits and grade below.
 
 ## Writing
 
