@@ -26,6 +26,7 @@ function LeftList({ label, section }) {
         {choose.map((item) => (
           <li key={item.id}><strong>{item.title}</strong>: pick {item.creditsLeft} more cr
             {item.subset ? `, including ${item.subset.credits} cr from ${item.subset.from.join('/')}` : ''}
+            {item.courses.length === 0 && item.alsoFrom.length > 0 && <> from {item.alsoFrom.map((title) => title.split(' · ').at(-1)).join(', ')}</>}
             {item.courses.length > 0 && <> from {item.courses.length > 12 ? `${plural(item.courses.length, 'option')}, e.g. ${item.courses.slice(0, 8).map(({ code }) => code).join(', ')}…` : item.courses.map(({ code }) => code).join(', ')}</>}
           </li>
         ))}

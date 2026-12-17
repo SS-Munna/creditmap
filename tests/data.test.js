@@ -35,7 +35,11 @@ function checkRecord(label, record) {
     ids.add(group.id);
     assert.ok(['all', 'choose', 'observed'].includes(group.rule), `${label}/${group.id}: rule ${group.rule}`);
     if (group.scope) assert.ok(['dated', 'reference'].includes(group.scope), `${label}/${group.id}: scope ${group.scope}`);
-    const available = group.courses.reduce((sum, entry) => sum + entry.credits, 0);
+    // A group that also counts other lists (options.alsoCountsFrom) can draw on their credits.
+    const sources = [group.options?.alsoCountsFrom ?? []].flat();
+    for (const sourceId of sources) assert.ok(record.groups.some(({ id }) => id === sourceId), `${label}/${group.id}: alsoCountsFrom ${sourceId} not in this record`);
+    const available = [group, ...record.groups.filter(({ id }) => sources.includes(id))]
+      .reduce((sum, { courses }) => sum + courses.reduce((total, entry) => total + entry.credits, 0), 0);
     if (group.rule === 'choose') {
       assert.ok(Number.isFinite(group.credits), `${label}/${group.id}: choose group needs a credit target`);
       assert.ok(group.credits <= available, `${label}/${group.id}: target ${group.credits} exceeds ${available} listed`);

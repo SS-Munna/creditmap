@@ -5,7 +5,7 @@ import { parseEditionLabel, closeRanges, editionFor } from '../src/import/editio
 import { readRule, cleanTitle } from '../src/import/rules.js';
 import { parseCourseCode } from '../src/import/normalize.js';
 import { apiUrl, iubPrograms } from '../src/import/programs.js';
-import { importedMinor } from '../src/import/build.js';
+import { importedMinor, importedDegree } from '../src/import/build.js';
 import snapshots from '../src/data/iub/index.js';
 import { schools } from '../src/catalog.js';
 import { getDegree, getMinor } from '../src/resolve.js';
@@ -147,4 +147,73 @@ test('business minors follow the admission-term edition and the student’s grou
     assert.equal(minor.totalCredits, 15);
     assert.equal(planProgress(null, minor, []).sections[1].totals.tracked.target, 15);
   }
+});
+
+// ---- Clean-up of IUB's published rows (17 Dec 2026 audit) ----------------------
+
+test('wildcard rows ("CMN 2** · One 200-Level Course") become pick-one groups from the same catalog', () => {
+  const media = importedMinor('media', { majorId: 'csc', schoolId: 'sets', term: '2024-Autumn' });
+  assert.equal(media.totalCredits, 15);
+  assert.ok(!media.groups.some(({ courses }) => courses.some(({ code }) => /\*/.test(code))), 'no wildcard codes left');
+  const levels = media.groups.filter(({ title }) => /^One \d00-level CMN course$/.test(title));
+  assert.equal(levels.length, 3);
+  for (const level of levels) {
+    assert.equal(level.rule, 'choose');
+    assert.equal(level.credits, 3);
+    const digit = level.title.match(/(\d)00/)[1];
+    assert.ok(level.courses.length > 0 && level.courses.every(({ code }) => code.startsWith(`CMN ${digit}`)), level.title);
+  }
+  const required = media.groups.find(({ rule }) => rule === 'all');
+  assert.equal(required.credits, 6);
+  assert.equal(required.credits + levels.reduce((sum, { credits }) => sum + credits, 0), 15);
+});
+
+test('"MATH 101/102 · MAT I" is read as MAT 101, with MAT 102 accepted', () => {
+  const numeracy = importedDegree('biochemistry', '2024-Autumn').groups.find(({ title }) => /numeracy/i.test(title));
+  const course = numeracy.courses.find(({ code }) => code === 'MAT 101');
+  assert.deepEqual(course.aliases, ['MAT 102']);
+  assert.match(numeracy.note, /MATH 101\/102/);
+  assert.ok(!/\*/.test(numeracy.title), 'the heading remark moved out of the title');
+});
+
+test('one code with two titles gets a visible note (SCM 450)', () => {
+  const scm = importedMinor('supply-chain-management', { majorId: 'csc', schoolId: 'sets', term: '2026-Autumn' });
+  assert.deepEqual(scm.groups.map(({ title }) => title), ['Group A', 'Group B']);
+  assert.match(scm.groups[1].note, /SCM 450 here as “Enterprise Resource Planning” but as “Total Quality Management”/);
+});
+
+test('foundation figures fill unstated headings only when they match the published foundation total', () => {
+  const scm = importedDegree('supply-chain-management', '2026-Autumn');
+  const byTitle = (pattern) => scm.groups.find(({ title }) => pattern.test(title));
+  assert.equal(byTitle(/computer skills/i).rule, 'all');
+  assert.equal(byTitle(/natural sciences/i).credits, 6);
+  assert.deepEqual(byTitle(/humanities/i).options.requiredFrom, ['BDS 109', 'BLA 101', 'BPH 101', 'NCH 101']);
+  // 9 + 4 + 6 + 6 + 6 + 6 + 3 = 40, inside IUB's "40-41".
+  // A catalog whose sum would not match keeps its course list (Microbiology core: 78 listed vs 72).
+  const core = importedDegree('microbiology', '2024-Autumn').groups.find(({ title }) => title === 'Core');
+  assert.equal(core.rule, 'observed');
+  assert.match(core.note, /72 credits/);
+});
+
+test('a core heading at most one credit under its rows counts the heading (ETE 69 of 69.5)', () => {
+  const core = importedDegree('ete', '2024-Autumn').groups.find(({ title }) => /core/i.test(title));
+  assert.equal(core.rule, 'choose');
+  assert.equal(core.credits, 69);
+  assert.equal(readRule('Core Courses (41 Credits)', [{ code: 'A 101', name: 'A', credits: 47 }]).rule, 'observed', 'a bigger gap stays unclear');
+});
+
+test('"3 Credits (Any 1 …)" with a 6-credit and a 3-credit option counts 3', () => {
+  const rows = [{ code: 'GSG 498', name: 'Senior Project', credits: 6 }, { code: 'GSG 499', name: 'Internship', credits: 3 }];
+  assert.deepEqual(readRule('Internship/Senior Project (Thesis): 3 Credits (Any 1 from the followings)', rows), { rule: 'choose', credits: 3, confidence: 'pattern' });
+});
+
+test('ENG 102 or ENG 104 by intake: ENG 101 and ENG 105 stay required', () => {
+  const communication = importedDegree('english-literature', '2024-Autumn').groups.find(({ title }) => /communication/i.test(title));
+  assert.deepEqual(communication.options, { requiredFrom: ['ENG 101', 'ENG 105'], requiredFromCredits: 6 });
+});
+
+test('titles: all-capitals course names and stray "(9)" are tidied', () => {
+  assert.equal(cleanTitle('Communication Skills (9)'), 'Communication Skills');
+  assert.equal(cleanTitle('Group A (12 credts)'), 'Group A');
+  assert.equal(cleanTitle('Numeracy (6 credits) *For BCB students MAT 101 is mandatory'), 'Numeracy');
 });

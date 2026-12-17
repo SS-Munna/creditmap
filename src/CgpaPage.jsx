@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  gradeScale, otherGrades, summarize, combine, gradeFor, standing, formatGpa,
+  gradeScale, otherGrades, summarize, combine, gradeFor, gradePoint, standing, formatGpa, cgpaWith,
   findRoutes, retakeOptions, graduationAverage,
 } from './cgpa.js';
 import { courseKey } from './progress.js';
 import { formatCode } from './import/rules.js';
+import { cheer } from './PixelBuddy.jsx';
 
 const greenBook2026 = 'https://ar.iub.edu.bd/handle/11348/1600';
 const greenBook2021 = 'https://ar.iub.edu.bd/handle/11348/539';
@@ -13,9 +14,9 @@ const policyUpdate = 'https://iub.ac.bd/document/important-academic-policy-updat
 
 const displayCode = (code) => (code.includes(' ') ? code : formatCode(code));
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-// Floor, so a CGPA just under a target never shows as the target.
 // Above this, a route card suggests setting a credit limit (not an IUB rule).
 const heavyLoad = 18;
+// Floor, so a CGPA just under a target never shows as the target.
 const floorGpa = (value) => (Math.floor(value * 100 + 1e-9) / 100).toFixed(2);
 
 function GradeSelect({ id, value, onChange, label, placeholder = 'Grade' }) {
@@ -37,6 +38,72 @@ function CreditsInput({ id, value, onChange, label, guessed }) {
         const number = Number(event.target.value);
         if (event.target.value === '' || (Number.isFinite(number) && number >= 0 && number <= 12)) onChange(event.target.value === '' ? 0 : number);
       }}/>
+  );
+}
+
+const signed = (value) => `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(2)}`;
+
+// Tap-to-pick letter grades; W, I, P, S, U and Y sit in a small "Other" menu.
+// Tapping the chosen grade again clears it.
+function GradePicker({ name, value, onChange, label }) {
+  const other = otherGrades.some(([grade]) => grade === value) ? value : '';
+  return (
+    <fieldset className="grade-picker">
+      <legend className="visually-hidden">{label}</legend>
+      {gradeScale.map(([grade, points]) => (
+        <label key={grade} className={grade === 'F' ? 'grade-option grade-fail' : 'grade-option'} title={`${grade} · ${points.toFixed(2)}`}>
+          <input type="radio" name={name} value={grade} checked={value === grade}
+            onChange={() => onChange(grade)} onClick={() => { if (value === grade) onChange(''); }}/>
+          <span>{grade}</span>
+        </label>
+      ))}
+      <select className={other ? 'grade-other has-value' : 'grade-other'} aria-label={`Other grade: ${label}`} value={other} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Other</option>
+        {otherGrades.map(([grade, title]) => <option key={grade} value={grade}>{grade} · {title}</option>)}
+      </select>
+    </fieldset>
+  );
+}
+
+// Eases a number to its new value, so CGPA changes are easy to follow.
+function useTweened(value, duration = 550) {
+  const [shown, setShown] = useState(value);
+  const last = useRef(value);
+  useEffect(() => {
+    const from = last.current;
+    const still = value === null || from === null || !Number.isFinite(value) || !Number.isFinite(from) || from === value
+      || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (still) {
+      last.current = value;
+      setShown(value);
+      return undefined;
+    }
+    let frame;
+    const start = performance.now();
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const next = from + (value - from) * (1 - (1 - progress) ** 3);
+      last.current = next;
+      setShown(next);
+      if (progress < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+  return shown;
+}
+
+// The CGPA as a ring out of 4.00, with an optional lighter "after next semester"
+// arc and a tick at the target.
+function HeroRing({ value, after, target, tone }) {
+  const share = (gpa) => Math.max(1, Math.min(100, (gpa / 4) * 100));
+  return (
+    <svg className="hero-ring" viewBox="0 0 44 44" aria-hidden="true">
+      <circle className="ring-track" cx="22" cy="22" r="18" pathLength="100"/>
+      {after !== null && <circle className="ring-after" cx="22" cy="22" r="18" pathLength="100" strokeDasharray={`${share(after)} 100`} transform="rotate(-90 22 22)"/>}
+      {value !== null && <circle className={`ring-fill tone-${tone ?? 'ok'}`} cx="22" cy="22" r="18" pathLength="100" strokeDasharray={`${share(value)} 100`} transform="rotate(-90 22 22)"/>}
+      {target !== null && <line className="ring-target" x1="22" y1="0.8" x2="22" y2="7.4" style={{ transform: `rotate(${(target / 4) * 360}deg)`, transformOrigin: '22px 22px' }}/>}
+    </svg>
   );
 }
 
@@ -137,7 +204,7 @@ function RouteCard({ route, names, inUse, highlight, onUse, heavy }) {
   );
 }
 
-function RetakeDialog({ dialogRef, options, skip, maxCredits, onChange }) {
+function RetakeDialog({ dialogRef, options, skip, maxCredits, onChange, gainOf }) {
   const skipped = new Set(skip);
   const toggle = (key) => onChange({ skip: skipped.has(key) ? skip.filter((item) => item !== key) : [...skip, key], maxCredits });
   return (
@@ -160,7 +227,7 @@ function RetakeDialog({ dialogRef, options, skip, maxCredits, onChange }) {
                 <label>
                   <input type="checkbox" checked={!skipped.has(key)} onChange={() => toggle(key)}/>
                   <span className="retake-name"><span className="course-code">{code}</span><span className="course-title">{title}</span></span>
-                  <span className="retake-grade">{grade} · {credits} cr</span>
+                  <span className="retake-grade">{grade} · {credits} cr{gainOf(key) >= 0.005 && <span className="impact-chip">A adds {signed(gainOf(key))}</span>}</span>
                 </label>
               </li>
             ))}
@@ -184,7 +251,7 @@ function RetakeDialog({ dialogRef, options, skip, maxCredits, onChange }) {
 }
 
 export default function CgpaPage({
-  myCourses, setMyCourses, planned, setPlanned, iras, setIras, target, setTarget, courseIndex, identify, leftOptions, planLabel, clearEverything,
+  myCourses, setMyCourses, planned, setPlanned, iras, setIras, target, setTarget, courseIndex, identify, leftOptions, planLabel,
   creditsToGraduate, routeOptions, setRouteOptions, printReport,
 }) {
   const [filter, setFilter] = useState('all');
@@ -227,6 +294,21 @@ export default function CgpaPage({
   const plannedWithGrades = plannedRows.filter(({ grade }) => grade);
   const semester = summarize(plannedWithGrades);
   const after = summarize(combine(rows, plannedWithGrades));
+  // What each course does to the CGPA: an A on a low-graded course (retake impact),
+  // and each planned grade's share of the change after next semester.
+  const gainOf = (key) => {
+    const row = rows.find((entry) => entry.key === key);
+    if (!row || current.cgpa === null || gradePoint(row.grade) === null || row.credits <= 0) return 0;
+    return cgpaWith(rows, [{ key, credits: row.credits, grade: 'A' }]) - current.cgpa;
+  };
+  const deltaOf = (key) => {
+    if (after.cgpa === null) return null;
+    const without = cgpaWith(rows, plannedWithGrades.filter((entry) => entry.key !== key));
+    return without === null ? null : after.cgpa - without;
+  };
+  const showAfter = tab === 'target' && plannedWithGrades.length > 0 && after.cgpa !== null && current.cgpa !== null;
+  const shownCgpa = useTweened(current.cgpa);
+  const shownAfter = useTweened(showAfter ? after.cgpa : null);
   const targetValue = Number(target);
   const validTarget = target !== '' && Number.isFinite(targetValue) && targetValue > 0 && targetValue <= 4;
 
@@ -259,6 +341,7 @@ export default function CgpaPage({
 
   function addCourse(key, entry) {
     setMyCourses((previous) => ({ ...previous, [key]: { ...previous[key], ...entry } }));
+    cheer();
   }
 
   function updatePlanned(key, field, value) {
@@ -290,6 +373,7 @@ export default function CgpaPage({
   // Put a route's courses and grades into next semester: suggested retakes from another
   // route are swapped out; courses the student added stay.
   function applyRoute(route) {
+    cheer();
     setPlanned((previous) => {
       const next = {};
       for (const [key, entry] of Object.entries(previous)) {
@@ -320,6 +404,7 @@ export default function CgpaPage({
       return next;
     });
     setPlanned((previous) => Object.fromEntries(Object.entries(previous).filter(([, entry]) => !entry.grade)));
+    cheer();
   }
 
   // Required courses first, then choices, as in the planner's What's left tab.
@@ -336,17 +421,20 @@ export default function CgpaPage({
     <div className="cgpa-page">
       <section className="cgpa-hero" aria-label="Your CGPA">
         <div className="hero-main">
-          <h1 className="hero-label">Your CGPA</h1>
-          <p className={`hero-value${state ? ` tone-${state.tone}` : ''}`}>{formatGpa(current.cgpa)}</p>
-          <p className="hero-note">
-            {current.cgpa === null ? 'Add grades to calculate it.' : <>
-              {state && <span className={`hero-standing tone-${state.tone}`}>{state.label}</span>}
-              {` ${current.gpaCredits} credits counted · ${current.earned} earned`}
-            </>}
-          </p>
+          <HeroRing value={shownCgpa} after={showAfter ? shownAfter : null} target={tab === 'target' && validTarget ? targetValue : null} tone={state?.tone}/>
+          <div className="hero-text">
+            <h1 className="hero-label">Your CGPA</h1>
+            <p className={`hero-value${state ? ` tone-${state.tone}` : ''}`}>{formatGpa(shownCgpa)}<span className="hero-scale"> / 4.00</span></p>
+            <p className="hero-note">
+              {current.cgpa === null ? 'Add your grades to calculate it.' : <>
+                {state && <span className={`hero-standing tone-${state.tone}`}>{state.label}</span>}
+                {` ${current.gpaCredits} credits counted · ${current.earned} earned`}
+              </>}
+            </p>
+            {showAfter && <p className="hero-note hero-after">After next semester: <strong>{formatGpa(shownAfter)}</strong><span className={after.cgpa >= current.cgpa ? 'hero-change up' : 'hero-change down'}>{signed(after.cgpa - current.cgpa)}</span></p>}
+          </div>
         </div>
         <div className="hero-side">
-          {rows.length > 0 && <button type="button" className="button-secondary report-button" onClick={printReport}>Save report (PDF)</button>}
           <label className="cgpa-stat-label" htmlFor="iras">Check against iRAS</label>
           <input id="iras" className="iras-input" inputMode="decimal" placeholder="e.g. 3.42" value={iras} maxLength={4}
             onChange={(event) => setIras(event.target.value.replace(/[^0-9.]/g, ''))}/>
@@ -358,18 +446,36 @@ export default function CgpaPage({
         </div>
       </section>
 
-      <nav className="cgpa-tabs" aria-label="CGPA views">
-        <button type="button" aria-pressed={tab === 'target'} onClick={() => setTab('target')}>Reach a target</button>
-        <button type="button" aria-pressed={tab === 'grades'} onClick={() => setTab('grades')}>
-          Your grades <span className="chip">{rows.length}</span>{needsGrade > 0 && <span className="chip chip-reference">{needsGrade} need a grade</span>}
-        </button>
-      </nav>
+      <div className="cgpa-tabs-row">
+        <nav className="cgpa-tabs" aria-label="CGPA views">
+          <button type="button" aria-pressed={tab === 'grades'} onClick={() => setTab('grades')}>
+            Your grades <span className="chip">{rows.length}</span>{needsGrade > 0 && <span className="chip chip-reference">{needsGrade} need a grade</span>}
+          </button>
+          <button type="button" aria-pressed={tab === 'target'} onClick={() => setTab('target')}>Reach a target</button>
+        </nav>
+        {rows.length > 0 && <button type="button" className="button-secondary" onClick={printReport}>Save PDF</button>}
+      </div>
+
+      {tab === 'target' && needsGrade > 0 && <p className="grade-nudge">
+        {plural(needsGrade, 'course')} {needsGrade === 1 ? 'has' : 'have'} no grade yet, so {needsGrade === 1 ? 'it isn’t' : 'they aren’t'} in your CGPA. <button type="button" className="text-button" onClick={() => setTab('grades')}>Add {needsGrade === 1 ? 'it' : 'them'}</button>
+      </p>}
 
       {tab === 'target' && <>
         <section className="target-bar" aria-label="Target CGPA">
           <label className="target-question" htmlFor="target">I want a CGPA of</label>
-          <input id="target" className="target-input" inputMode="decimal" placeholder="3.50" maxLength={4} value={target}
+          <input id="target" className="target-input" inputMode="decimal" placeholder="e.g. 3.5" maxLength={4} value={target}
             onChange={(event) => setTarget(event.target.value.replace(/[^0-9.]/g, ''))}/>
+          <label className="target-slider">
+            <span className="visually-hidden">Target CGPA slider</span>
+            <input type="range" min="2" max="4" step="0.05" value={validTarget ? Math.min(4, Math.max(2, targetValue)) : 3}
+              onChange={(event) => setTarget(Number(event.target.value).toFixed(2))}/>
+            <span className="target-slider-scale" aria-hidden="true"><span>2.00</span><span>3.00</span><span>4.00</span></span>
+          </label>
+          <span className="target-picks" aria-label="Quick picks">
+            {['3.00', '3.25', '3.50', '3.75'].map((value) => (
+              <button key={value} type="button" className={Number(target) === Number(value) ? 'target-pick picked' : 'target-pick'} onClick={() => setTarget(value)}>{value}</button>
+            ))}
+          </span>
           <div className="segmented" role="group" aria-label="When">
             <button type="button" aria-pressed={horizon === 'semester'} onClick={() => setHorizon('semester')}>next semester</button>
             <button type="button" aria-pressed={horizon === 'graduation'} onClick={() => setHorizon('graduation')}>by graduation</button>
@@ -395,12 +501,19 @@ export default function CgpaPage({
             <section className="panel routes-panel" aria-labelledby="routes-title">
               <div className="panel-head">
                 <h2 id="routes-title">{validTarget ? `Ways to reach ${targetValue.toFixed(2)}` : 'Ways to reach your target'}</h2>
-                <button type="button" className="button-secondary" onClick={openDialog}>
-                  Retakes: {allowed.length} of {options.length} allowed{routeOptions.maxCredits ? ` · max ${routeOptions.maxCredits} cr` : ''}
-                </button>
+                {validTarget && options.length > 0 && <button type="button" className="button-secondary" onClick={openDialog}>
+                  Choose retakes ({allowed.length}/{options.length}){routeOptions.maxCredits ? ` · max ${routeOptions.maxCredits} cr` : ''}
+                </button>}
               </div>
               <div role="status">
-                {!validTarget ? <p className="checklist-note empty-block">Type a target above. CreditMap then works out the grades you need next semester, and which retakes make it easier.</p>
+                {!validTarget ? <div className="route-empty">
+                    <p><strong>Pick a target above.</strong> You’ll get up to three routes to it:</p>
+                    <ul>
+                      <li><strong>Fewest courses</strong>: retake as little as possible, aim higher.</li>
+                      <li><strong>Easiest grades</strong>: retake more, so every course needs a lower grade.</li>
+                      <li><strong>Balanced</strong>: in between, when it helps.</li>
+                    </ul>
+                  </div>
                   : alreadyThere && fixedPlanned.length === 0 ? <p className="checklist-note empty-block">You’re already at {formatGpa(current.cgpa)}. Add next semester’s courses to see the grades that keep you at {targetValue.toFixed(2)}.</p>
                   : routes.length === 0 ? (
                     <div className="route-none">
@@ -451,9 +564,10 @@ export default function CgpaPage({
                           <span className="course-code">{row.code}</span>
                           <span className="course-title">{row.title}</span>
                           {row.retakeOf && <small className="row-note row-pending">{row.auto ? 'Suggested retake' : 'Retake'}: replaces {row.retakeOf}</small>}
+                          {row.grade && deltaOf(row.key) !== null && <small className={deltaOf(row.key) >= 0 ? 'row-delta up' : 'row-delta down'}>{signed(deltaOf(row.key))} on your CGPA</small>}
                         </th>
                         <td><CreditsInput value={row.credits} onChange={(value) => updatePlanned(row.key, 'credits', value)} label={`Credits for ${row.code}`}/></td>
-                        <td><GradeSelect value={row.grade} onChange={(value) => updatePlanned(row.key, 'grade', value)} label={`Expected grade for ${row.code}`} placeholder="Expected"/></td>
+                        <td><GradePicker name={`plan-${row.key}`} value={row.grade} onChange={(value) => updatePlanned(row.key, 'grade', value)} label={`Expected grade for ${row.code}`}/></td>
                         <td><button type="button" className="icon-button" aria-label={`Remove ${row.code}`} title="Remove" onClick={() => removePlanned(row.key)}>×</button></td>
                       </tr>
                     ))}
@@ -492,9 +606,12 @@ export default function CgpaPage({
               <tbody>
                 {shown.map((row) => (
                   <tr key={row.key} className={row.grade ? '' : 'row-ungraded'}>
-                    <th scope="row"><span className="course-code">{row.code}</span><span className="course-title">{row.title}</span></th>
+                    <th scope="row">
+                      <span className="course-code">{row.code}</span><span className="course-title">{row.title}</span>
+                      {gradePoint(row.grade) !== null && gradePoint(row.grade) < 3 && gainOf(row.key) >= 0.005 && <span className="impact-chip">Retake to A: {signed(gainOf(row.key))}</span>}
+                    </th>
                     <td><CreditsInput value={row.credits} guessed={row.guessed} onChange={(value) => update(row.key, 'credits', value)} label={`Credits for ${row.code}`}/></td>
-                    <td><GradeSelect value={row.grade} onChange={(value) => update(row.key, 'grade', value)} label={`Grade for ${row.code}`}/></td>
+                    <td><GradePicker name={`grade-${row.key}`} value={row.grade} onChange={(value) => update(row.key, 'grade', value)} label={`Grade for ${row.code}`}/></td>
                     <td><button type="button" className="icon-button" aria-label={`Remove ${row.code}`} title="Remove" onClick={() => remove(row.key)}>×</button></td>
                   </tr>
                 ))}
@@ -509,7 +626,7 @@ export default function CgpaPage({
         </section>
       )}
 
-      <RetakeDialog dialogRef={dialogRef} options={options} skip={skip} maxCredits={routeOptions.maxCredits} onChange={setRouteOptions}/>
+      <RetakeDialog dialogRef={dialogRef} options={options} skip={skip} maxCredits={routeOptions.maxCredits} onChange={setRouteOptions} gainOf={gainOf}/>
 
       <section className="panel cgpa-rules" aria-labelledby="rules-title">
         <details>
@@ -534,10 +651,6 @@ export default function CgpaPage({
         </details>
       </section>
 
-      <p className="privacy-line">
-        Kept only in this browser tab: closing it clears everything. Nothing is uploaded.
-        <button type="button" className="text-button quiet" onClick={clearEverything}>Clear now</button>
-      </p>
     </div>
   );
 }

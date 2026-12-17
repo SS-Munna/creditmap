@@ -165,3 +165,69 @@ test('published totals parse numbers and ranges', () => {
   assert.equal(parseTotal(undefined), null);
   assert.equal(parseTotal('n/a'), null);
 });
+
+// "Internship or senior project": CSC 498 (6 cr), or CSE 499 (3 cr) plus one more
+// major elective. Electives fill their own group first; only the overflow counts here.
+const projectPlan = {
+  scope: 'dated',
+  groups: [
+    { id: 'electives', title: 'Major electives', rule: 'choose', credits: 12, courses: ['E1', 'E2', 'E3', 'E4', 'E5', 'E6'].map((code) => course(code)) },
+    {
+      id: 'project', title: 'Internship or senior project', rule: 'choose', credits: 6,
+      options: { requiredFrom: ['P498', 'I499'], requiredFromCredits: 3, alsoCountsFrom: 'electives' },
+      courses: [course('P498', 6), course('I499')],
+    },
+  ],
+};
+
+test('overflow: internship plus a fifth elective completes the 6-credit project requirement', () => {
+  const [degree] = planProgress(projectPlan, null, ['E1', 'E2', 'E3', 'E4', 'E5', 'I499']).sections;
+  assert.equal(group(degree, 'electives').earned, 12);
+  assert.equal(group(degree, 'project').earned, 6);
+  assert.equal(group(degree, 'project').complete, true);
+  // The fifth elective is shown under electives as counted elsewhere, not listed twice.
+  const fifth = group(degree, 'electives').courses.filter(({ status }) => status === 'elsewhere');
+  assert.equal(fifth.length, 1);
+  assert.equal(fifth[0].countedIn, 'Internship or senior project');
+  assert.deepEqual(group(degree, 'project').courses.map(({ code }) => code), ['P498', 'I499']);
+});
+
+test('overflow: the senior project alone completes it, and electives stay in their own group', () => {
+  const [degree] = planProgress(projectPlan, null, ['E1', 'E2', 'E3', 'E4', 'P498']).sections;
+  assert.equal(group(degree, 'electives').earned, 12);
+  assert.equal(group(degree, 'project').earned, 6);
+});
+
+test('overflow: extra electives without the internship or project still leave it unfinished', () => {
+  const [degree] = planProgress(projectPlan, null, ['E1', 'E2', 'E3', 'E4', 'E5', 'E6']).sections;
+  const project = group(degree, 'project');
+  assert.equal(project.earned, 3);
+  assert.equal(project.subsetShortfall, 3);
+  const item = leftToDo(degree).items.find(({ id }) => id === 'project');
+  assert.deepEqual(item.subset, { credits: 3, from: ['P498', 'I499'] });
+  assert.deepEqual(item.alsoFrom, ['Major electives']);
+});
+
+test('overflow: with four electives, nothing spills into the project group', () => {
+  const [degree] = planProgress(projectPlan, null, ['E1', 'E2', 'E3', 'E4']).sections;
+  assert.equal(group(degree, 'electives').earned, 12);
+  assert.equal(group(degree, 'project').earned, 0);
+});
+
+test('CSC (IUB structure): internship path and senior project path both complete the 6 credits', () => {
+  const electives = ['CSC 417', 'CSC 421', 'CSC 425', 'CSC 445'];
+  const [viaProject] = planProgress(cscAutumn2021, null, [...electives, 'CSC 498']).sections;
+  assert.equal(group(viaProject, 'csc-published-project').complete, true);
+  const [viaInternship] = planProgress(cscAutumn2021, null, [...electives, 'CSC 499', 'CSC 480']).sections;
+  assert.equal(group(viaInternship, 'csc-published-electives').earned, 12);
+  assert.equal(group(viaInternship, 'csc-published-project').complete, true);
+  const [internshipOnly] = planProgress(cscAutumn2021, null, [...electives, 'CSE 499']).sections;
+  assert.equal(group(internshipOnly, 'csc-published-project').remaining, 3);
+});
+
+test('CSC: no course-list groups remain, and every group is a countable requirement', () => {
+  for (const record of [cscAutumn2021]) {
+    assert.ok(record.groups.every(({ rule }) => rule === 'all' || rule === 'choose'));
+    assert.ok(!record.groups.some(({ title }) => /schedule|listed/i.test(title)));
+  }
+});

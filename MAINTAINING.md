@@ -22,8 +22,9 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 | --- | --- |
 | `src/catalog.js`, `src/minors.js` | The schools, majors, catalog editions and minors offered in the form |
 | `src/resolve.js` | Picks the curriculum record for a major, admission term and minor |
-| `src/progress.js` | Pure progress engine: aliases, allocation, totals, evidence status |
+| `src/progress.js` | Pure progress engine: aliases, allocation, totals, evidence status, and `options.alsoCountsFrom` (a requirement that counts another group’s overflow or several course lists) |
 | `src/storage.js` | Reads and validates saved data (sessionStorage, so it ends with the tab; `moveDeviceData` moves anything an older build left in localStorage into the tab and deletes it) |
+| `src/PixelBuddy.jsx` | The animated logo sprite; `cheer()` triggers its thumbs-up |
 | `src/Report.jsx` | The printable report; hidden on screen, shown by the print styles for “Save report (PDF)” |
 | `src/cgpa.js` | Pure CGPA rules: grade points, retakes, standing, and target routes (`findRoutes`: which retakes and grades reach a target) |
 | `src/main.jsx` | App shell: Planner/CGPA navigation (`#/` and `#/cgpa`), the plan form, the shared course record |
@@ -48,7 +49,7 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 
 1. Run `npm run import:iub` and review the diff in `src/data/iub/`. New courses, renamed codes and changed headings all show up there.
 2. Run `npm run verify:iub`, then open the source URLs for anything it flags in the hand-checked records. Use the published page only, never the `?draft=true` API.
-3. Edit hand-checked records by hand. Keep the source link, put unresolved conflicts in `missing`, and set `scope` honestly. To fix how an imported table is read, improve `src/import/rules.js` and add a test with IUB’s exact heading.
+3. Edit hand-checked records by hand. Keep the source link, put unresolved conflicts in `missing`, and set `scope` honestly. To fix how an imported table is read, improve `src/import/rules.js` (or the clean-ups in `src/import/build.js`) and add a test with IUB’s exact heading. The December 2026 data audit and its reasoning are in `docs/data-audit-2026-12.md`.
 4. Run `npm test`. The data tests check for duplicate group IDs, impossible elective targets, subsets that aren't listed, conflicting credits, alias collisions and edition boundaries. They also run every program, term and minor.
 5. Run `npm run coverage` and update the summary below.
 

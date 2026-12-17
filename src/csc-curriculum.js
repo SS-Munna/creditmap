@@ -83,52 +83,6 @@ const autumn2021 = {
       credits: 3,
       courses: courses([['LFE 201', 'Live-in-Field Experience']]),
     },
-    {
-      id: 'csc-21-listed-courses',
-      title: 'CSC courses in the Autumn 2021 schedule',
-      rule: 'observed',
-      note: 'The schedule verifies these course offerings. Their placement in the degree requires the CSC checklist for this intake.',
-      courses: courses([
-        ['CSC 121', 'Introduction to Computer Programming Language'],
-        ['CSC 121L', 'Lab for CSC 121', 1],
-        ['CSC 201', 'Discrete Mathematics'],
-        ['CSC 203', 'Data Structure'],
-        ['CSC 203L', 'Data Structure Lab', 1],
-        ['CSC 204', 'Digital Logic Design'],
-        ['CSC 204L', 'Digital Logic Design Lab', 1],
-        ['CSC 212', 'Microprocessor Interfacing & Assembly Language'],
-        ['CSC 212L', 'Microprocessor Interfacing & Assembly Language Lab', 1],
-        ['CSC 301', 'Finite Automata and Computability'],
-        ['CSC 305', 'Object Oriented Programming'],
-        ['CSC 305L', 'Object Oriented Programming Lab', 1],
-        ['CSC 306', 'Algorithms'],
-        ['CSC 306L', 'Algorithms Lab', 1],
-        ['CSC 311', 'Computer Organization & Architecture'],
-        ['CSC 317', 'Numerical Methods'],
-        ['CSC 317L', 'Numerical Methods Lab', 1],
-        ['CSC 401', 'Database Management'],
-        ['CSC 401L', 'Database Management Lab', 1],
-        ['CSC 405', 'System Analysis and Design'],
-        ['CSC 411', 'Compiler Construction'],
-        ['CSC 412', 'Wireless Networking & Mobile Communication'],
-        ['CSC 413', 'Design of Operating System'],
-        ['CSC 417', 'Data Mining and Warehouse'],
-        ['CSC 425', 'Artificial Intelligence'],
-        ['CSC 426', 'Introduction to Robotics'],
-        ['CSC 430', 'Data Communication & Computer Networks'],
-        ['CSC 430L', 'Data Communication & Computer Networks Lab', 1],
-        ['CSC 445', 'Software Engineering'],
-        ['CSC 450', 'Cryptography and Network Security'],
-        ['CSC 453', 'Software Requirement Engineering'],
-        ['CSC 455', 'Web Application & Internet'],
-        ['CSC 458', 'Software Quality and Testing'],
-        ['CSC 460', 'Mobile Application Development'],
-        ['CSC 471', 'Introduction to High Performance Computing'],
-        ['CSC 490', 'Special Topics in Computer Science & Engineering'],
-        ['CSC 498', 'Senior Project', 6],
-        ['CSC 499', 'Internship Program'],
-      ]),
-    },
   ],
   sources: [
     { label: 'Autumn 2021 Green Book · foundation requirements', url: `${autumn2021GreenBook}#page=16` },
@@ -159,7 +113,7 @@ const publishedNaturalSciences = {
 };
 
 const publishedCore = {
-  id: 'csc-published-core', title: 'Listed CSC core courses', rule: 'all', scope: 'reference', credits: 56,
+  id: 'csc-published-core', title: 'CSC core courses', rule: 'all', scope: 'reference', credits: 56,
   note: 'The program structure requires 59 core credits. The courses in its table add up to 56 credits.',
   courses: courses([
     ['CSC 100', 'Introduction to Basic Programming', 0],
@@ -244,8 +198,12 @@ const publishedElectives = {
 };
 
 const publishedProjects = {
-  id: 'csc-published-project', title: 'Internship or senior project', rule: 'observed', scope: 'reference',
-  note: 'IUB lists a 6-credit project and a 3-credit internship. The semester grid lists an additional major elective in the same slot. The department must confirm when that elective is required.',
+  id: 'csc-published-project', title: 'Internship or senior project', rule: 'choose', scope: 'reference', credits: 6,
+  // IUB's program structure: "Internship Program or Senior Project: 6". Its semester
+  // plan reads "Senior Project / Internship + Major V": the 3-credit internship comes
+  // with one more major elective.
+  note: 'Take CSC 498 Senior Project (6 cr), or CSE 499 Internship (3 cr) plus one more CSC major elective.',
+  options: { requiredFrom: ['CSC 498', 'CSE 499'], requiredFromCredits: 3, alsoCountsFrom: 'csc-published-electives' },
   courses: courses([
     ['CSC 498', 'Senior Project', 6],
     ['CSE 499', 'Internship Program'],
@@ -262,8 +220,9 @@ const publishedFoundation = [
     ]),
   },
   {
-    id: 'csc-published-computing', title: 'Computing course listings', rule: 'observed',
-    note: 'The catalog table lists CSC 121 and CSC 121L. The semester grid lists CSC 101 and CSC 101L.',
+    id: 'csc-published-computing', title: 'Computer skills', rule: 'choose', credits: 4, confidence: 'pattern',
+    // Foundation is 42 credits; the other foundation groups add up to 38.
+    note: 'IUB’s course table lists CSC 121 and CSC 121L; its semester plan lists CSC 101 and CSC 101L. Either pair (4 cr) is counted here.',
     courses: courses([
       ['CSC 121', 'Introduction to Computer Programming'],
       ['CSC 121L', 'Introduction to Computer Programming Lab', 1],
@@ -348,18 +307,14 @@ const autumn2021ReferenceGroups = [
   autumn2021Projects,
 ];
 
-const publishedCourseCodes = new Set(autumn2021ReferenceGroups.flatMap(({ courses }) =>
-  courses.flatMap(({ code, aliases = [] }) => [code, ...aliases])));
-const scheduleGroup = autumn2021.groups.find(({ rule }) => rule === 'observed');
 
 export const cscAutumn2021 = {
   scope: 'dated',
   label: 'Autumn 2021 Green Book · undated CSC catalog for the rest',
   publishedTotal: 134,
   groups: [
-    ...autumn2021.groups.filter(({ rule }) => rule !== 'observed'),
+    ...autumn2021.groups,
     ...autumn2021ReferenceGroups,
-    { ...scheduleGroup, title: 'Other CSC courses in the Autumn 2021 schedule', courses: scheduleGroup.courses.filter(({ code }) => !publishedCourseCodes.has(code)) },
   ],
   sources: [currentCatalog, ...autumn2021.sources],
   missing: [...autumn2021.missing, catalogDiscrepancies],

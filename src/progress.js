@@ -7,7 +7,11 @@
 // Allocation: every checked course earns its credits once. Within a section (degree,
 // then minor) each course is assigned to one requirement group, preferring a group
 // that names it as required, then a group whose compulsory subset still needs it,
-// then the most specific group that still has room. A course the degree already uses
+// then the most specific group that still has room. A group may also take the
+// overflow of another group (options.alsoCountsFrom: that group's id), for example
+// "Internship (3 cr) plus one more major elective": those courses go there only once
+// their own group is full, and are not listed in it. alsoCountsFrom may also be a list
+// of course-list groups ("Technical electives" fed by several area lists). A course the degree already uses
 // is never taken away from the degree by a minor; the minor shows it as awaiting
 // approval instead.
 
@@ -58,10 +62,12 @@ function preference(group, key) {
   const { assignedCredits, subsetShortfall } = groupState(group);
   const needsForSubset = group.pool.has(key) && subsetShortfall > 0;
   const hasRoom = assignedCredits < group.target;
+  const overflowOnly = !group.courses.some((course) => course.key === key);
   return [
     group.rule === 'all' ? 0 : 1,
     needsForSubset ? 0 : 1,
     hasRoom ? 0 : 1,
+    overflowOnly ? 1 : 0,
     group.reference ? 1 : 0,
     group.courses.length,
     group.index,
@@ -73,6 +79,12 @@ function compare(a, b) {
     if (a[index] !== b[index]) return a[index] - b[index];
   }
   return 0;
+}
+
+// The groups whose courses a group may also count (options.alsoCountsFrom).
+function sourcesOf(group, groups) {
+  const ids = [group.options?.alsoCountsFrom ?? []].flat();
+  return ids.map((sourceId) => groups.find(({ id }) => id === sourceId)).filter(Boolean);
 }
 
 function buildSection(id, record, identify, completedKeys, claimed) {
@@ -100,10 +112,15 @@ function buildSection(id, record, identify, completedKeys, claimed) {
   });
 
   const eligible = new Map();
+  const rowsByKey = new Map();
   for (const group of groups) {
     if (!group.requirement) continue;
-    for (const course of group.courses) {
+    const sources = sourcesOf(group, groups);
+    const own = new Set(group.courses.map(({ key }) => key));
+    const candidates = [...group.courses, ...sources.flatMap(({ courses }) => courses).filter(({ key }) => !own.has(key))];
+    for (const course of candidates) {
       if (!course.marked) continue;
+      if (!rowsByKey.has(course.key)) rowsByKey.set(course.key, course);
       if (!eligible.has(course.key)) eligible.set(course.key, []);
       eligible.get(course.key).push(group);
     }
@@ -115,7 +132,7 @@ function buildSection(id, record, identify, completedKeys, claimed) {
 
   for (const key of order) {
     const options = eligible.get(key);
-    const course = options[0].courses.find((row) => row.key === key);
+    const course = rowsByKey.get(key);
     const prior = claimed.get(key);
     if (prior) {
       pending.set(key, { ...course, claimedBy: prior });
@@ -219,6 +236,7 @@ export function leftToDo(section) {
         kind: 'choose',
         courses: open,
         subset: group.subsetShortfall > 0 ? { credits: group.subsetShortfall, from: group.options.requiredFrom } : null,
+        alsoFrom: sourcesOf(group, section.groups).map(({ title }) => title),
       });
     }
   }

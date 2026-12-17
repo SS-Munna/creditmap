@@ -146,11 +146,23 @@ const cse_1_projects = withCourses({
   ["CSE 498", "Senior Project", 6],
 ]);
 
+// IUB: "Technical Electives = 15": depth (3 courses, 9 cr, from one area) and breadth
+// (2 courses, 6 cr, from other areas). CreditMap counts the credits; the split is a note.
+const cse_1_technical = withCourses({
+  id: "technical-electives",
+  title: "Technical electives",
+  rule: "choose",
+  credits: 15,
+  confidence: "pattern",
+  note: "Five 3-credit courses from the elective areas below: three from one area (9 cr depth) and two from other areas (6 cr breadth). CreditMap counts the credits; check the area split with your advisor.",
+  options: {"alsoCountsFrom": ["technical-1", "technical-2", "technical-3", "technical-4", "technical-5", "technical-6", "technical-7", "technical-8", "technical-9", "technical-10", "technical-11"]},
+}, []);
+
 const cse_1_technical_1 = withCourses({
   id: "technical-1",
-  title: "Technical electives · Software Engineering",
+  title: "Elective areas · Software Engineering",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 307", "System Analysis and Design", 3],
   ["CSE 452", "Software Marketing", 3],
@@ -168,9 +180,9 @@ const cse_1_technical_1 = withCourses({
 
 const cse_1_technical_2 = withCourses({
   id: "technical-2",
-  title: "Technical electives · Data Communication & Networking",
+  title: "Elective areas · Data Communication & Networking",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 400", "Data Communication", 3],
   ["CSE 401", "Signals & Systems", 3],
@@ -188,9 +200,9 @@ const cse_1_technical_2 = withCourses({
 
 const cse_1_technical_3 = withCourses({
   id: "technical-3",
-  title: "Technical electives · Digital System Design",
+  title: "Elective areas · Digital System Design",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 441", "Instrumentation & measurements", 3],
   ["CSE 442", "Embedded Systems", 3],
@@ -207,9 +219,9 @@ const cse_1_technical_3 = withCourses({
 
 const cse_1_technical_4 = withCourses({
   id: "technical-4",
-  title: "Technical electives · Data Science",
+  title: "Elective areas · Data Science",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 410", "Mathematical and Statistical Methods for Data Analysis", 3],
   ["CSE 417", "Data Mining and Warehouse", 3],
@@ -226,9 +238,9 @@ const cse_1_technical_4 = withCourses({
 
 const cse_1_technical_5 = withCourses({
   id: "technical-5",
-  title: "Technical electives · Intelligent Systems",
+  title: "Elective areas · Intelligent Systems",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 410", "Mathematical and Statistical Methods for Data Analysis", 3],
   ["CSE 420", "Image Processing", 3],
@@ -246,9 +258,9 @@ const cse_1_technical_5 = withCourses({
 
 const cse_1_technical_6 = withCourses({
   id: "technical-6",
-  title: "Technical electives · Information Systems & Processing (Group A)",
+  title: "Elective areas · Information Systems & Processing (Group A)",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 413", "Advanced Database Management Systems", 3],
   ["CSE 414", "Database Systems Implementation", 3],
@@ -260,9 +272,9 @@ const cse_1_technical_6 = withCourses({
 
 const cse_1_technical_7 = withCourses({
   id: "technical-7",
-  title: "Technical electives · Information Systems & Processing (Group B)",
+  title: "Elective areas · Information Systems & Processing (Group B)",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 433", "Introduction to Parallel Programming", 3],
   ["CSE 471", "Introduction to High Performance Computing (GPU programming)", 3],
@@ -274,9 +286,9 @@ const cse_1_technical_7 = withCourses({
 
 const cse_1_technical_8 = withCourses({
   id: "technical-8",
-  title: "Technical electives · CS Theory",
+  title: "Elective areas · CS Theory",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 313", "Compiler Construction", 3],
   ["CSE 429", "Introduction to Operations Research", 3],
@@ -296,9 +308,9 @@ const cse_1_technical_8 = withCourses({
 
 const cse_1_technical_9 = withCourses({
   id: "technical-9",
-  title: "Technical electives · Scientific Computing",
+  title: "Elective areas · Scientific Computing",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 421", "Machine learning", 3],
   ["CSE 410", "Mathematical and Statistical Methods for Data Analysis", 3],
@@ -315,9 +327,9 @@ const cse_1_technical_9 = withCourses({
 
 const cse_1_technical_10 = withCourses({
   id: "technical-10",
-  title: "Technical electives · Data Analytics & Digitalization",
+  title: "Elective areas · Data Analytics & Digitalization",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 472", "Cloud Computing", 3],
   ["CSE 486", "Advanced Cloud Computing", 3],
@@ -330,9 +342,9 @@ const cse_1_technical_10 = withCourses({
 
 const cse_1_technical_11 = withCourses({
   id: "technical-11",
-  title: "Technical electives · Information Technology",
+  title: "Elective areas · Information Technology",
   rule: "observed",
-  note: "Take three 3-credit courses in one area and two in other areas. Elective rows are available to mark. Confirm their depth and breadth allocation with the department.",
+  note: "Courses ticked here count toward Technical electives (15 cr).",
 }, [
   ["CSE 309", "Web Programming", 3],
   ["CSE 431", "Advanced Object Oriented Programming", 3],
@@ -386,8 +398,11 @@ const cse_2_social = withCourses({
 const cse_2_humanities = withCourses({
   id: "humanities",
   title: "Humanities",
-  rule: "observed",
-  note: "The 42-credit foundation total implies 6 humanities credits. The published heading gives 3 credits and omits the second list. Confirm the full humanities requirement.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6 humanities credits: one Bangladesh-related course (BDS 109, BLA 101, BPH 101 or NCH 101) and one other.",
+  options: {"requiredFrom":["BLA 101","BPH 101","NCH 101"],"requiredFromCredits":3},
 }, [
   ["NCH 101", "National Culture & Heritage I", 3],
   ["BPH 101", "Bangladesh Political History", 3],
@@ -498,8 +513,11 @@ const cse_2_major_electives = withCourses({
 const cse_2_capstone = withCourses({
   id: "capstone",
   title: "Internship or senior project",
-  rule: "observed",
-  note: "The degree structure requires 6 credits. The catalog lists a 6-credit senior project and a 3-credit internship. Confirm the approved internship combination.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "Take CSE 498 Senior Project (6 cr), or CSE 499 Internship (3 cr) plus one more CSE major elective, as IUB’s semester plan shows (“Senior Project / Internship + Major V”).",
+  options: {"requiredFrom":["CSE 498","CSE 499"],"requiredFromCredits":3,"alsoCountsFrom":"major-electives"},
 }, [
   ["CSE 498", "Senior Project", 6],
   ["CSE 499", "Internship Program", 3],
@@ -554,8 +572,10 @@ const economics_1_numeracy = withCourses({
 const economics_1_sciences = withCourses({
   id: "sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "The catalog lists a 6–7 credit requirement. Ask the program office for the approved course and lab combinations for your intake.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -666,8 +686,11 @@ const economics_1_economics_electives = withCourses({
 const economics_1_capstone = withCourses({
   id: "capstone",
   title: "Thesis or internship pathway",
-  rule: "observed",
-  note: "Complete ECN 490A for 6 credits, or complete ECN 490B and ECN 450 for 3 credits each. Confirm the allocation of ECN 450 if it appears in both categories.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "Complete ECN 490A Thesis (6 cr), or ECN 490B Internship and ECN 450 Project Analysis (3 cr each).",
+  options: {"requiredFrom":["ECN 490A","ECN 490B"],"requiredFromCredits":3},
 }, [
   ["ECN 490A", "Thesis", 6],
   ["ECN 450", "Project Analysis", 3],
@@ -874,8 +897,10 @@ const marketing_1_humanities_bangladesh = withCourses({
 const marketing_1_humanities_other = withCourses({
   id: "humanities-other",
   title: "Other humanities",
-  rule: "observed",
-  note: "IUB lists 3 credits. Its heading specifies three choices and the table contains more. Confirm the intended options with the BBA Program Office.",
+  rule: "choose",
+  credits: 3,
+  confidence: "pattern",
+  note: "IUB asks for 3 credits: any one of these courses.",
 }, [
   ["GSG 101", "Introduction to Global Studies", 3],
   ["CHI 101", "Elementary Chinese-I", 3],
@@ -1054,6 +1079,7 @@ export const otherCurricula = {
         cse_1_core,
         cse_1_network_lab,
         cse_1_projects,
+        cse_1_technical,
         cse_1_technical_1,
         cse_1_technical_2,
         cse_1_technical_3,

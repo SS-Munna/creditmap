@@ -10,7 +10,8 @@ colors:
   faint: "#6a726b"
   paper: "#ffffff"
   ground: "#f7f7f4"
-  surface: "#f1f3ee"
+  surface: "#f5f7f2"
+  surface-2: "#eceee8"
   line: "#dedfd8"
   line-strong: "#828a81"
   warn: "#8a5a12"
@@ -32,8 +33,8 @@ typography:
     fontSize: "0.85rem"
     fontWeight: 630
 rounded:
-  panel: "8px"
-  control: "6px"
+  panel: "16px"
+  control: "10px"
 spacing:
   workspace-gap: "19px"
   form-gap: "14px"
@@ -52,28 +53,33 @@ components:
 
 # CreditMap design system
 
+Rebuilt from scratch on 17 December 2026: one stylesheet (`src/styles.css`) with one set of tokens, written in page order. Contemporary and calm: warm neutral ground, white cards with a 16px radius and a soft shadow, pill tabs, and one forest green for every action.
+
 ## Layout
 
-A compact title leads to the plan form and results. On desktop the form sits beside the checklist, and the credit summary stays pinned while you scroll. Once a checklist is showing, the title shrinks (desktop) or hides (phone, 800px and below), and the form collapses into a one-line plan summary on phones. After the first lookup the results update as the form changes; the submit button becomes "Done" and only appears on phones.
+- **Header**: the logo (pixel doodle tile + “CreditMap”), a pill navigation track (Courses, CGPA with the current CGPA as a badge), the IUB link, and Clear data when something is saved.
+- **Welcome** (no plan yet): an eyebrow, a large headline and one paragraph, then the plan form card beside a “How it works” card with three numbered steps.
+- **Courses page** (plan chosen): the form disappears; the results card leads with the program name, “· Change” (opens the form as one row), Save PDF and a primary “CGPA →” button. Below, a progress strip (sticky on desktop) and tabs: What’s left, Degree, Minor, Sources.
+- **CGPA page**: a hero card (ring, big CGPA “/ 4.00”, standing pill, credits, iRAS check), then tabs: Your grades first, Reach a target second, with Save PDF on the right.
 
 ## Colors and typography
 
-Warm neutral surfaces, dark text and fine borders carry the hierarchy. One forest green marks actions, links, checkboxes, focus, progress and completed groups. A muted amber (`warn`) is kept for evidence caveats only: uncounted credits, reference rules and courses awaiting approval. Geist sets all text. Course titles are 15px and notes 13–14px, so nothing important falls below 12px. Credit figures use tabular numerals.
+Forest green (#285642) marks actions, links, checkboxes, focus, progress and finished work. Muted amber is only for caveats and warnings: older catalogs, unlisted credits, grades still missing, failed courses. Geist sets all text; figures use tabular numerals. Body text is 15–16px and notes are never below 12px.
 
 ## Components
 
-- **Summary cards** (Degree, Minor): a status pill (Confirmed / Partly confirmed / Reference / No checklist yet), one large "cr left" figure prefixed with ≈ when it is an estimate, a progress bar, and a single caption line. The explanation sits behind "How these numbers work", not on the card.
-- **Requirement groups**: a disclosure row with the title, a rule chip (Required, Choose N cr, Course list), an amber Reference chip where it applies, a mini progress bar and `earned/target`. Finished groups show a green check and title. The first unfinished group opens by default.
-- **Evidence chips on imported groups**: a dashed “Inferred” chip when the rule was read through a known IUB wording, and an amber “Rule not confirmed” chip when the group is a course list that counts no credits. The explanation sits inside the group.
-- **Clusters**: consecutive groups titled "Area · Topic" are nested under one "Area" row (for example, CSE technical electives).
-- **Course rows**: the whole row is the checkbox target. A short status line appears only when it matters (counted in another group, over the limit, awaiting minor approval).
-- **Filters**: search plus an All / Left / Done segmented control. Left also hides finished groups.
-- **What’s left tab** (first tab once anything is ticked): per section, required courses first as checkable rows with a green “N courses · X cr” badge, then choices with a grey “Pick X more cr” badge whose options open on demand. Unlisted credits and unconfirmed parts sit in grey notes at the end. Copy list gives a plain-text version.
-- **Header navigation**: Planner and CGPA links; the CGPA link carries the current CGPA as a badge.
-- **Clear data**: a quiet outlined button at the right of the header, shown only when something is saved; it turns into a bin icon on phones under 420px and shows “Cleared ✓” for a moment after clearing.
-- **Report (PDF)**: “Save report (PDF)” on the CGPA hero and the planner summary opens the print dialog. Print styles hide the app and show an A4 report: green rule under the title, a stats strip, compact tables, and What’s left as a list.
-- **CGPA page**: a hero card (big CGPA, standing pill, iRAS check) and two tabs. **Reach a target** opens with a green target bar (“I want a CGPA of [3.50] next semester | by graduation”). Below it, route cards (Fewest courses / Balanced / Easiest grades; the easiest is outlined) list each course with the grade needed as a green pill and retakes tagged in amber, with “Use this route”. A “Retakes: N of M allowed” button opens a modal window to untick courses the student won’t retake and set a credit limit. The Next semester panel lists planned courses with expected grades, semester GPA and CGPA after. **Your grades** holds the grade table and Add a course. On phones everything stacks and table rows show course on top, credits and grade below.
+- **Logo**: the maker’s dotted pixel doodle (from their portfolio) in a dark 40px tile, with a small green tick badge on the corner. It waves on load, every 16 seconds and on hover, and gives a thumbs-up with a small hop when a course is ticked or added, a route is used or a semester is finished. Still when the system asks for reduced motion. Phones under 380px show the tile alone.
+- **Progress strip**: per section, “about N credits left” with a large number, a bar, and one caption (“28 of 134 credits done · 24 cr not listed by IUB yet · Why ‘about’?”).
+- **Checklist**: a one-line hint (“Tick each course you’ve passed”), “Open all groups”, search with an icon, and All / Left / Done pills. Groups are disclosure rows with rule chips and a mini bar; course rows are rounded with custom checkboxes and turn green when ticked.
+- **What’s left**: required courses first with a green “N courses · X cr” badge, then choices with a grey “Pick X more cr” badge and options on demand. “Older catalog” and “Check with advisor” are chips, not sentences. The section head says “X cr listed below + about Y cr not listed”.
+- **Grade pills**: every grade is a row of tappable pills (A … F) plus an “Other” menu for W, I, P, S, U and Y. Tapping the chosen pill clears it. F turns amber.
+- **CGPA ring**: the CGPA as an arc out of 4.00; on Reach a target, a lighter arc shows the CGPA after next semester and a tick marks the target. Numbers ease to new values.
+- **Impact hints**: “Retake to A: +0.15” chips on low grades; “+0.04 on your CGPA” under each planned course; “A adds +0.15” in the retake window.
+- **Target bar**: “I want a CGPA of [3.40]”, a 2.00–4.00 slider, quick picks (3.00, 3.25, 3.50, 3.75) and next semester / by graduation.
+- **Route cards**: Fewest courses, Balanced, Easiest grades (outlined). Each lists courses with the grade needed as a green pill, retakes tagged in amber, CGPA after, and “Use this route”. A heavy-load note appears above 18 credits.
+- **Retake window**: a modal with checkboxes for courses the student will retake, each with what an A would add, and an optional credit limit.
+- **Clear data** and **Save PDF** as described in PRODUCT.md; the PDF uses print-only report styles.
 
 ## Writing
 
-One idea per line, no repeated caveats. Rules are chips, not sentences. Catalog notes stay inside their group or behind "About this checklist".
+One idea per line, no repeated caveats. Rules are chips, not sentences. Plain words over symbols: “about 106 credits left”, not “≈106 cr”.

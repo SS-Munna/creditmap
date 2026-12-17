@@ -37,8 +37,10 @@ const management_1_numeracy = withCourses({
 const management_1_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "The catalog requires 6–7 credits. Ask the program office which course and lab combinations apply.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -128,8 +130,10 @@ const management_1_lfe = withCourses({
 const management_1_business_core = withCourses({
   id: "business-core",
   title: "Business core",
-  rule: "observed",
-  note: "The structure specifies 42 credits and the core table totals 45. Confirm the required combination with the program office.",
+  rule: "choose",
+  credits: 42,
+  confidence: "pattern",
+  note: "IUB’s structure asks for 42 core credits, but its core table lists 15 courses (45 credits). CreditMap counts 42; ask the program office which course is optional.",
 }, [
   ["ACN 201", "Principles of Accounting", 3],
   ["ACN 202", "Management Accounting", 3],
@@ -194,8 +198,10 @@ const management_2_communication = withCourses({
 const management_2_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "The catalog requires 6–7 credits. Ask the program office which course and lab combinations apply.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -291,8 +297,10 @@ const mis_1_numeracy = withCourses({
 const mis_1_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "The catalog requires 6–7 credits. Ask the program office which course and lab combinations apply.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -411,8 +419,10 @@ const mis_1_concentration_choice = withCourses({
 const mis_2_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "The catalog requires 6–7 credits. Ask the program office which course and lab combinations apply.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -437,8 +447,10 @@ const mis_2_natural_sciences = withCourses({
 const mis_2_business_core = withCourses({
   id: "business-core",
   title: "Business core",
-  rule: "observed",
-  note: "The degree structure specifies 42 credits and the core table totals 45. Confirm the required combination with the program office.",
+  rule: "choose",
+  credits: 42,
+  confidence: "pattern",
+  note: "IUB’s structure asks for 42 core credits, but its core table lists 15 courses (45 credits). CreditMap counts 42; ask the program office which course is optional.",
 }, [
   ["BUS 201", "Introduction to Business", 3],
   ["ACN 201", "Principles of Accounting", 3],
@@ -621,8 +633,10 @@ const eee_1_humanities = withCourses({
 const eee_1_core = withCourses({
   id: "core",
   title: "EEE core courses",
-  rule: "observed",
-  note: "IUB publishes a 69-credit core. Its listed course rows total 70.",
+  rule: "choose",
+  credits: 69,
+  confidence: "pattern",
+  note: "IUB publishes a 69-credit core, but its course rows total 70. CreditMap counts 69; check the difference with the department.",
 }, [
   ["EEE 131", "Electrical Circuit - I", 3],
   ["EEE 132", "Introduction to Materials and Chemistry", 3],
@@ -805,8 +819,11 @@ const physics_1_social = withCourses({
 const physics_1_humanities = withCourses({
   id: "humanities",
   title: "Humanities",
-  rule: "observed",
-  note: "The catalog lists 6 credits. Confirm the compulsory Bangladesh-related course rule with the department.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6 humanities credits: one Bangladesh-related course (BDS 109, BLA 101, BPH 101 or NCH 101) and one other.",
+  options: {"requiredFrom":["BDS 109","BPH 101","NCH 101"],"requiredFromCredits":3},
 }, [
   ["AAT 101", "Art and Aesthetics", 3],
   ["BDS 109", "Bangladesh 1971 Through the Lenses", 3],
@@ -867,7 +884,7 @@ const llb_1_foundation_identified = withCourses({
 
 const llb_1_theory_identified = withCourses({
   id: "theory-identified",
-  title: "Listed theoretical law courses",
+  title: "Theoretical law courses",
   rule: "all",
   credits: 78,
   note: "IUB’s published rows total 78 of the 81 theoretical law credits.",
@@ -932,8 +949,11 @@ const llb_1_research = withCourses({
 const finance_1_communication = withCourses({
   id: "communication",
   title: "Communication skills",
-  rule: "observed",
-  note: "IUB lists 9 credits and four courses. Confirm the English reading or writing option for your intake.",
+  rule: "choose",
+  credits: 9,
+  confidence: "pattern",
+  note: "ENG 101 and ENG 105, plus ENG 102 (reading) or ENG 104 (writing). IUB moved later intakes from ENG 102 to ENG 104; check which applies to yours.",
+  options: {"requiredFrom": ["ENG 101", "ENG 105"], "requiredFromCredits": 6},
 }, [
   ["ENG 101", "English Listening and Speaking Skills", 3],
   ["ENG 102", "English Reading Skills", 3],
@@ -964,8 +984,10 @@ const finance_1_numeracy = withCourses({
 const finance_1_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "Confirm the approved natural-science course and lab combinations for this intake.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -974,7 +996,7 @@ const finance_1_natural_sciences = withCourses({
   ["PHY 102", "University Physics-II", 3],
   ["PHY 102L", "University Physics-II Lab", 1],
   ["BIO 100", "Discoveries in Biology", 3],
-  ["BIO 101", "ENVIRONMENTAL BIOLOGY", 3],
+  ["BIO 101", "Environmental Biology", 3],
   ["BIO 101L", "Environmental Biology Lab", 1],
   ["BIO 102", "Biology & Society", 3],
   ["BIO 102T", "Biology & Society Tutorial", 1],
@@ -1138,8 +1160,10 @@ const finance_2_communication = withCourses({
 const finance_2_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "Confirm the approved natural-science course and lab combinations for this intake.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -1222,8 +1246,10 @@ const finance_3_communication = withCourses({
 const finance_3_numeracy = withCourses({
   id: "numeracy",
   title: "Numeracy",
-  rule: "observed",
-  note: "Confirm the approved 6-credit course combination.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6 credits from these courses.",
 }, [
   ["MAT 101", "Mathematics - I", 3],
   ["MAT 211", "Probability & Statistics", 3],
@@ -1233,8 +1259,10 @@ const finance_3_numeracy = withCourses({
 const finance_3_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "Confirm the approved natural-science course and lab combinations for this intake.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -1254,15 +1282,17 @@ const finance_3_natural_sciences = withCourses({
   ["ENV 102T", "World Geography Tutorial", 1],
   ["PSY 201", "Principles of Psychology", 3],
   ["BIO 101", "Environmental Biology", 3],
-  ["ENV 100", "BASIC INTRODUCTION TO CLIMATE CHANGE", 3],
+  ["ENV 100", "Basic Introduction to Climate Change", 3],
   ["PHY 100", "Physics for the Next Generation", 3],
 ]);
 
 const finance_3_humanities_bangladesh = withCourses({
   id: "humanities-bangladesh",
   title: "Bangladesh-related humanities",
-  rule: "observed",
-  note: "IUB lists 3 credits. Confirm the eligible options given the different option counts in the heading and table.",
+  rule: "choose",
+  credits: 3,
+  confidence: "pattern",
+  note: "IUB asks for 3 credits: any one of these courses.",
 }, [
   ["BDS 109", "Bangladesh 1971 Through the Lenses", 3],
   ["NCH 101", "National Culture & Heritage I", 3],
@@ -1331,8 +1361,10 @@ const international_business_1_numeracy = withCourses({
 const international_business_1_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "Confirm the approved natural-science course and lab combinations for this intake.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–7 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["CHE 101", "Concepts in Chemistry", 3],
   ["CHE 101L", "Concepts in Chemistry Lab", 1],
@@ -1548,8 +1580,10 @@ const mathematics_1_numeracy = withCourses({
 const mathematics_1_natural_sciences = withCourses({
   id: "natural-sciences",
   title: "Natural sciences",
-  rule: "observed",
-  note: "Confirm the approved natural-science course and lab combinations for this intake.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6–8 natural-science credits (more when a course comes with a lab). CreditMap counts 6; check the course and lab combination with the program office.",
 }, [
   ["BIO 100", "Discoveries in Biology", 3],
   ["BIO 101", "Environmental Biology", 3],
@@ -1586,8 +1620,11 @@ const mathematics_1_social = withCourses({
 const mathematics_1_humanities = withCourses({
   id: "humanities",
   title: "Humanities",
-  rule: "observed",
-  note: "IUB lists 6 humanities credits. Confirm the category and the compulsory Bangladesh-related choice.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6 humanities credits: one Bangladesh-related course (BDS 109, BLA 101, BPH 101 or NCH 101) and one other.",
+  options: {"requiredFrom":["BDS 109","BPH 101","NCH 101"],"requiredFromCredits":3},
 }, [
   ["NCH 101", "National Culture & Heritage I", 3],
   ["BDS 109", "Bangladesh 1971 Through the Lenses", 3],
@@ -1830,8 +1867,11 @@ const cen_1_social = withCourses({
 const cen_1_humanities = withCourses({
   id: "humanities",
   title: "Humanities",
-  rule: "observed",
-  note: "IUB lists 6 humanities credits. Confirm the category and the compulsory Bangladesh-related choice.",
+  rule: "choose",
+  credits: 6,
+  confidence: "pattern",
+  note: "IUB asks for 6 humanities credits: one Bangladesh-related course (BDS 109, BLA 101, BPH 101 or NCH 101) and one other.",
+  options: {"requiredFrom":["BLA 101","BPH 101","NCH 101"],"requiredFromCredits":3},
 }, [
   ["BPH 101", "Bangladesh Political History", 3],
   ["NCH 101", "National Culture & Heritage I", 3],

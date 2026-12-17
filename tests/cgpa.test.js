@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, combine, requiredAverage, gradeFor, standing, gradePoint, formatGpa, gradeCodes, isUnfinished, assignGrades, routeFor, retakeOptions, findRoutes, graduationAverage } from '../src/cgpa.js';
+import { summarize, combine, requiredAverage, gradeFor, standing, gradePoint, formatGpa, gradeCodes, isUnfinished, cgpaWith, assignGrades, routeFor, retakeOptions, findRoutes, graduationAverage } from '../src/cgpa.js';
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 
@@ -161,4 +161,14 @@ test('graduationAverage: the average needed over the credits left', () => {
   close(goal.needed, (3.5 * (now.gpaCredits + 100) - now.quality) / 100);
   assert.equal(goal.reachable, true);
   assert.equal(graduationAverage(record, 0, 3.5), null);
+});
+
+test('cgpaWith: previews a CGPA with changed grades, used for impact hints', () => {
+  const now = summarize(record).cgpa;
+  // Retaking the failed PHY 101 to an A: +12 quality points, same credits.
+  close(cgpaWith(record, [{ key: 'PHY101', credits: 3, grade: 'A' }]), (summarize(record).quality + 12) / summarize(record).gpaCredits);
+  assert.ok(cgpaWith(record, [{ key: 'PHY101', credits: 3, grade: 'A' }]) > now);
+  // A new course at a low grade pulls it down.
+  assert.ok(cgpaWith(record, [{ key: 'NEW101', credits: 3, grade: 'C' }]) < now);
+  close(cgpaWith(record, []), now);
 });

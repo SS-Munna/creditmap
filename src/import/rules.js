@@ -32,11 +32,13 @@ export function cleanTitle(text) {
   return String(text)
     .replace(/\*\*.*$/s, '')
     .replace(/\*[^*]*\*/g, '')
+    .replace(/\*[^*]*$/, '')
     .replace(/\[[^\]]*\]?/g, '')
-    .replace(/\((?:[^()]*\b(?:credits?|must|any|students?)\b[^()]*)\)/gi, '')
+    .replace(/\((?:[^()]*\b(?:credits?|credts?|must|any|students?)\b[^()]*)\)/gi, '')
     .replace(/\btotal\b.*$/i, '')
     .replace(/[|].*$/, '')
     .replace(/\s*[-–:]\s*\d+\s*credits?.*$/i, '')
+    .replace(/\(\s*\d{1,2}\s*\)\s*$/, '')
     .replace(/:\s*$/, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -80,7 +82,14 @@ export function readRule(heading, rows, sectionHeading = '') {
 
   if (count) {
     const each = counted[0].credits;
-    if (!counted.every(({ credits }) => credits === each)) return unclear('The heading counts courses, but the courses carry different credits.');
+    if (!counted.every(({ credits }) => credits === each)) {
+      // "3 Credits (Any 1 from the followings)" with a 6-credit and a 3-credit option:
+      // any one course meets the stated credits.
+      if (count === 1 && stated && stated.min === stated.max && counted.every(({ credits }) => credits >= stated.min)) {
+        return { rule: 'choose', credits: stated.min, confidence: 'pattern' };
+      }
+      return unclear('The heading counts courses, but the courses carry different credits.');
+    }
     const target = count * each;
     if (stated && (target < stated.min || target > stated.max)) return unclear('The heading’s course count and credit total disagree.');
     if (target > sum) return unclear('The heading asks for more credits than the table lists.');
@@ -94,7 +103,12 @@ export function readRule(heading, rows, sectionHeading = '') {
     }
     const confidence = missingCredits || stated.bare ? 'pattern' : 'clear';
     if (stated.min === sum) return { rule: 'all', credits: sum, confidence };
-    if (/\bcore\b/i.test(heading) && !/optional|elective/i.test(heading)) return unclear(`The core heading states ${stated.min} credits but the courses total ${sum}.`);
+    if (/\bcore\b/i.test(heading) && !/optional|elective/i.test(heading)) {
+      if (sum - stated.min <= 1) {
+        return { rule: 'choose', credits: stated.min, confidence: 'pattern', rangeNote: `IUB’s heading says ${stated.min} credits but its course rows total ${sum}; CreditMap counts ${stated.min}.` };
+      }
+      return unclear(`The core heading states ${stated.min} credits but the courses total ${sum}.`);
+    }
     if (mandatory && !pool.length && !/must\s+take\s+\d/i.test(heading)) return unclear(`Marked compulsory, but the heading states ${stated.min} credits and the table lists ${sum}.`);
     return withPool(stated.min, confidence);
   }

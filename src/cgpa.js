@@ -71,6 +71,10 @@ export function combine(current, planned) {
   return [...byKey.values()];
 }
 
+// The CGPA if some courses get these grades (a retake replaces the old grade).
+// Used for what-if previews and retake impact hints.
+export const cgpaWith = (current, changes) => summarize(combine(current, changes)).cgpa;
+
 // The average grade point needed over the planned credits to reach a target CGPA,
 // given the current courses (retakes replace their old grade).
 export function requiredAverage(current, planned, target) {

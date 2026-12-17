@@ -110,16 +110,28 @@ const misGeneral = reference(
   misSource,
   'The dated MIS minor checklist for this major, or written confirmation from the department that the published course list applies to this intake.',
   [
+    // IUB Curriculum 3 (Autumn 2025 onward): "Group: A - Compulsory [12 Credits]" and
+    // "Group: B (Any one course from the following) [3 Credits]".
     {
       id: 'mis-required', title: 'Compulsory courses', credits: 12, rule: 'all',
       courses: courses([
         ['MIS 401', 'Database Management'],
         ['MIS 405', 'MIS and System Analysis'],
         ['MIS 430', 'Data Communication and Networking'],
+        ['MIS 465', 'E-commerce & Web Applications'],
+      ]),
+    },
+    {
+      id: 'mis-elective', title: 'MIS elective', credits: 3, rule: 'choose',
+      courses: courses([
+        ['MIS 305', 'Object-Oriented Programming'],
+        ['MIS 306', 'Introduction to Programming for Business'],
+        ['MIS 455', 'Web Applications and Internet'],
+        ['MIS 470', 'Decision Support Systems'],
+        ['MIS 480', 'Knowledge Management Systems'],
         ['MIS 441', 'Accounting Information Systems'],
       ]),
     },
-    misElectives,
   ],
 );
 
@@ -291,7 +303,7 @@ const englishTeaching = reference(englishSource, 'The Department of English and 
 
 const linguistics = reference(englishSource, 'The Department of English and Modern Languages’ dated Linguistics minor checklist specifying the mandatory courses and how to select the remaining credits.', [
   {
-    id: 'linguistics-listed', title: 'Listed Linguistics courses', rule: 'observed',
+    id: 'linguistics-listed', title: 'Linguistics courses', rule: 'observed',
     note: 'The catalog states 15 credits and lists nine courses. It gives the two course tables the same heading and does not specify the selection rule.',
     courses: courses([
       ['ELT 201', 'English Language'],

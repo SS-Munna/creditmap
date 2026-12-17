@@ -3,46 +3,40 @@ import { planProgress, leftToDo } from './progress.js';
 import { formatGpa, isUnfinished } from './cgpa.js';
 import { formatCode } from './import/rules.js';
 
-const statusLabels = {
-  verified: 'Confirmed',
-  partial: 'Partly confirmed',
-  reference: 'Reference',
-  listed: 'Course list only',
-  none: 'No checklist yet',
-};
 
 // Grades on record that mean a course is not done yet (F, W, I, U, Y), by course key.
 const UnfinishedContext = createContext(new Map());
 const unfinishedNotes = { F: 'F on record · retake needed', W: 'Withdrawn (W) · not finished', I: 'Incomplete (I) · not finished', U: 'Unsatisfactory (U) · retake needed', Y: 'Audited (Y) · no credit' };
 
+const shortTitle = (title) => title.split(' · ').at(-1);
+const sourceList = (titles) => titles.map(shortTitle).join(', ');
 const range = ({ min, max }) => (min === max ? `${min}` : `${min}–${max}`);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-function SummaryCard({ label, section, empty }) {
-  const { totals, published, remaining, unmapped, status, estimate, hasTarget, pendingCredits } = section;
+// One line of progress: credits left in words, a bar, and what the figure is based on.
+function ProgressRow({ label, section, empty, onExplain }) {
+  const { totals, published, remaining, unmapped, estimate, hasTarget, pendingCredits } = section;
+  if (!hasTarget) {
+    return <div className="progress-row"><div className="progress-top"><h3>{label}</h3></div><p className="progress-caption">{empty}</p></div>;
+  }
   const denominator = published?.min ?? totals.tracked.target;
   const share = denominator ? Math.min(1, totals.tracked.earned / denominator) : 0;
-
+  const total = published ? range(published) : totals.tracked.target;
+  const done = remaining.max === 0;
   return (
-    <div className="summary-card">
-      <div className="summary-top">
+    <div className="progress-row">
+      <div className="progress-top">
         <h3>{label}</h3>
-        <span className={`status status-${status}`}>{statusLabels[status]}</span>
+        <p className="progress-left">{done ? <strong>Done ✓</strong> : <><span className="progress-about">{estimate ? 'about ' : ''}</span><strong>{range(remaining)}</strong> credits left</>}</p>
       </div>
-      {hasTarget ? <>
-        <p className="summary-figure">
-          {estimate && <span className="approx" title="Estimate">≈</span>}{range(remaining)}<span className="unit"> cr left</span>
-        </p>
-        <div className="meter" role="img" aria-label={`${totals.tracked.earned} of ${published ? range(published) : totals.tracked.target} credits met`}>
-          <span style={{ width: `${share * 100}%` }}/>
-        </div>
-        <p className="summary-caption">
-          {totals.tracked.earned} of {published ? range(published) : `${totals.tracked.target} listed`} cr met
-          {unmapped > 0 && <> · <span className="caption-warn">{unmapped} cr not listed yet</span></>}
-          {!published && <> · <span className="caption-warn">IUB total not published</span></>}
-          {pendingCredits > 0 && <> · {pendingCredits} cr awaiting approval</>}
-        </p>
-      </> : <p className="summary-caption summary-empty">{empty}</p>}
+      <div className="meter" role="img" aria-label={`${totals.tracked.earned} of ${total} credits done`}><span style={{ width: `${share * 100}%` }}/></div>
+      <p className="progress-caption">
+        {totals.tracked.earned} of {total} credits done
+        {unmapped > 0 && <> · {unmapped} cr not listed by IUB yet</>}
+        {!published && <> · IUB hasn’t published the total</>}
+        {pendingCredits > 0 && <> · {pendingCredits} cr need approval</>}
+        {estimate && <> · <button type="button" className="text-button quiet" onClick={onExplain}>Why “about”?</button></>}
+      </p>
     </div>
   );
 }
@@ -61,7 +55,7 @@ function CourseRow({ course, toggleCourse }) {
         <input type="checkbox" checked={course.marked} onChange={() => toggleCourse(course)}/>
         <span className="course-code">{course.code}{course.aliases?.length ? <small>also {course.aliases.join(', ')}</small> : null}</span>
         <span className="course-title">{course.title}{note && <small className={`row-note row-${!course.marked && unfinished ? 'pending' : course.status}`}>{note}</small>}</span>
-        <span className="course-credits">{course.credits} cr</span>
+        <span className="course-credits">{course.credits === 0 ? 'No credit' : `${course.credits} cr`}</span>
       </label>
     </li>
   );
@@ -88,7 +82,7 @@ function Group({ group, rows, toggleCourse, open, titleOverride }) {
           <span className="chips">
             <span className={`chip chip-${group.rule}`}>{ruleChip(group)}</span>
             {reference && group.rule !== 'observed' && <span className="chip chip-reference">Reference</span>}
-            {group.confidence === 'pattern' && <span className="chip chip-inferred" title="Rule read from IUB’s wording">Inferred</span>}
+            {group.confidence === 'pattern' && <span className="chip chip-inferred" title="Rule read from IUB’s wording">Check with advisor</span>}
             {group.confidence === 'unclear' && <span className="chip chip-reference" title="IUB’s page doesn’t state a countable rule">Rule not confirmed</span>}
           </span>
         </span>
@@ -113,7 +107,9 @@ function Group({ group, rows, toggleCourse, open, titleOverride }) {
 
 function Cluster({ entry, open, children }) {
   const [initiallyOpen] = useState(open);
-  const ticked = entry.items.reduce((sum, item) => sum + item.group.earned, 0);
+  // A course can sit in several areas; count each ticked course once.
+  const marked = new Map(entry.items.flatMap((item) => item.group.courses.filter(({ marked: isMarked }) => isMarked).map((course) => [course.key, course.credits])));
+  const ticked = [...marked.values()].reduce((sum, credits) => sum + credits, 0);
   return (
     <details className="course-cluster" open={initiallyOpen || undefined}>
       <summary>
@@ -150,18 +146,20 @@ function LeftItem({ item, toggleCourse }) {
     <li className={`left-item left-${item.kind}`}>
       <div className="left-head">
         <h4>{item.title}</h4>
-        <span className={required ? 'left-badge left-badge-required' : 'left-badge'}>
-          {required ? `${plural(item.courses.length, 'course')} · ${item.creditsLeft} cr` : `Pick ${item.creditsLeft} more cr`}
+        <span className="left-tags">
+          {item.reference && <span className="chip chip-reference" title="From an undated or older IUB catalog">Older catalog</span>}
+          {item.confidence === 'pattern' && <span className="chip chip-inferred" title="Rule read from IUB’s wording">Check with advisor</span>}
+          <span className={required ? 'left-badge left-badge-required' : 'left-badge'}>
+            {required ? `${plural(item.courses.length, 'course')} · ${item.creditsLeft} cr` : `Pick ${item.creditsLeft} more cr`}
+          </span>
         </span>
       </div>
       {!required && item.subset && <p className="left-hint"><strong>Must include {item.subset.credits} cr from {item.subset.from.join(', ')}.</strong></p>}
-      {(item.reference || item.confidence === 'pattern') && <p className="left-hint left-caveat">
-        {item.reference ? 'From an undated or reference catalog. ' : ''}{item.confidence === 'pattern' ? 'Rule read from IUB’s wording; check with your advisor.' : ''}
-      </p>}
+      {!required && item.alsoFrom.length > 0 && <p className="left-hint">{item.courses.length ? `Extra courses from ${sourceList(item.alsoFrom)} also count here.` : `Pick from: ${sourceList(item.alsoFrom)}. Tick them in the Degree tab.`}</p>}
       {rows.length > 0 && <ul className="course-list">
         {rows.map((course) => <CourseRow key={course.key} course={course} toggleCourse={toggleCourse}/>)}
       </ul>}
-      {!required && (
+      {!required && item.courses.length > 0 && (
         <button type="button" className="text-button left-more" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Hide options' : `Show ${plural(item.courses.length, 'option')}`}
         </button>
@@ -177,7 +175,7 @@ function leftAsText(label, left, section) {
     if (item.kind === 'required') {
       lines.push(`- ${item.title} (required): ${item.courses.map(({ code }) => code).join(', ')}`);
     } else {
-      lines.push(`- ${item.title}: pick ${item.creditsLeft} more cr${item.subset ? `, including ${item.subset.credits} cr from ${item.subset.from.join('/')}` : ''}`);
+      lines.push(`- ${item.title}: pick ${item.creditsLeft} more cr${item.subset ? `, including ${item.subset.credits} cr from ${item.subset.from.join('/')}` : ''}${item.alsoFrom.length && !item.courses.length ? ` from ${sourceList(item.alsoFrom)}` : ''}`);
     }
   }
   if (section.unmapped > 0) lines.push(`- Plus about ${section.unmapped} cr IUB lists without a course list`);
@@ -202,7 +200,7 @@ function LeftSection({ label, section, toggleCourse }) {
             {left.requiredCourses > 0 && <>{plural(left.requiredCourses, 'required course')}</>}
             {left.requiredCourses > 0 && choose.length > 0 && ' + '}
             {choose.length > 0 && <>{plural(choose.length, 'choice')}</>}
-            {' · '}<strong>{left.creditsLeft} cr</strong> left in listed requirements
+            {' · '}<strong>{left.creditsLeft} cr</strong> listed below{section.unmapped > 0 ? ` + about ${section.unmapped} cr not listed` : ''}
           </>}
         </p>
       </div>
@@ -266,7 +264,7 @@ function LeftView({ degreeSection, minorSection, minor, toggleCourse, checkedCou
   return (
     <div className="left-view">
       <div className="left-toolbar">
-        <p className="checklist-note">{checkedCount ? 'Only what you still need. Tick a course here when you finish it.' : 'Nothing ticked yet, so this is everything. Tick finished courses in the Degree tab, or right here.'}</p>
+        <p className="checklist-note">{checkedCount ? 'Everything you still need. Tick a course when you pass it.' : 'Nothing ticked yet, so this is your whole degree. Tick each course you’ve passed.'}</p>
         <button type="button" className="button-secondary" onClick={copyList}>{copied ? 'Copied ✓' : 'Copy list'}</button>
       </div>
       {manual && <div className="manual-copy">
@@ -302,7 +300,7 @@ function OutsideCourses({ courses, removeCourse }) {
   );
 }
 
-function Records({ degree, minorCurriculum, minor, recordsRef }) {
+function Records({ degree, minorCurriculum, minor, recordsRef, edition, term }) {
   const sources = [...new Map(
     [...(degree.sources ?? []), ...(minorCurriculum?.sources ?? [])].map((source) => [source.url, source])
   ).values()];
@@ -311,11 +309,11 @@ function Records({ degree, minorCurriculum, minor, recordsRef }) {
   return (
     <div className="records" ref={recordsRef} role="region" aria-label="Sources and missing records" tabIndex={-1}>
       <h3>How the numbers work</h3>
+      {edition && <p className="records-edition">Checklist for the {term} intake: {edition}.</p>}
       <ul className="explain">
-        <li><strong>≈</strong> means an estimate: IUB hasn’t published every rule or record for your plan yet.</li>
-        <li><strong>Partly confirmed</strong>: some rules come from the IUB catalog dated to your intake.</li>
-        <li><strong>Reference</strong>: IUB publishes these rules without an admission date.</li>
-        <li><strong>Not listed yet</strong>: credits in IUB’s total that have no course list here.</li>
+        <li><strong>“About”</strong> means an estimate: IUB hasn’t published every rule or record for your intake yet.</li>
+        <li><strong>Older catalog</strong>: IUB publishes these rules without a date, so they may differ for your intake.</li>
+        <li><strong>Not listed by IUB yet</strong>: credits in IUB’s total that have no course list here, such as a minor, internship or project.</li>
         <li>Each course counts once. {minor ? 'A course in both your degree and minor counts toward the degree; the minor needs written approval from your department or the Registrar.' : ''}</li>
       </ul>
       {missing.length > 0 && <>
@@ -332,10 +330,12 @@ function Records({ degree, minorCurriculum, minor, recordsRef }) {
   );
 }
 
-export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa, printReport }) {
+export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa, printReport, changePlan }) {
   const [view, setView] = useState(() => (checked.length && degree.groups.length ? 'left' : 'degree'));
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  // null: the default (first unfinished group open); true or false: every group.
+  const [openAll, setOpenAll] = useState(null);
   const recordsRef = useRef(null);
   const progress = useMemo(() => planProgress(degree, minorCurriculum, checked), [degree, minorCurriculum, checked]);
   const [degreeSection, minorSection] = progress.sections;
@@ -344,7 +344,6 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
   const search = query.trim().toLowerCase();
   const compactSearch = search.replace(/\s/g, '');
   const narrowed = Boolean(search) || filter !== 'all';
-  const missingCount = new Set([...(degree.missing ?? []), ...(minorCurriculum?.missing ?? [])]).size;
 
   // Ticked courses that no group of this degree or minor lists.
   const outside = useMemo(() => {
@@ -366,13 +365,15 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
         return course.title.toLowerCase().includes(search)
           || [course.code, ...(course.aliases ?? [])].some((entry) => entry.toLowerCase().replace(/\s/g, '').includes(compactSearch));
       }),
-    })).filter(({ rows }) => rows.length > 0);
+    })).filter(({ group, rows }) => rows.length > 0 || (!narrowed && group.requirement && group.courses.length === 0 && group.options?.alsoCountsFrom));
   const firstOpen = visible.findIndex(({ group }) => !group.complete);
-  const entries = cluster(visible.map((item, index) => ({ ...item, open: narrowed || index === firstOpen })));
+  const entries = cluster(visible.map((item, index) => ({ ...item, open: openAll ?? (narrowed || index === firstOpen) })));
+  const groupKey = `${narrowed}:${openAll}`;
 
   function changeView(nextView) {
     setView(nextView);
     setQuery('');
+    setOpenAll(null);
   }
 
   function openRecords() {
@@ -389,22 +390,20 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
   return (
     <UnfinishedContext.Provider value={unfinished}>
       <header className="results-heading">
-        <h2 id="results-title">{program.name}</h2>
-        <p>{term} intake{edition && <span className="edition"> · {edition}</span>}</p>
+        <div>
+          <h2 id="results-title">{program.name}</h2>
+          <p>{term} intake{minor ? ` · ${minor.name} minor` : ''}{changePlan && <> · <button type="button" className="text-button" onClick={changePlan}>Change</button></>}</p>
+        </div>
+        <div className="results-actions">
+          <button type="button" className="button-secondary" onClick={printReport}>Save PDF</button>
+          <a className="button button-link" href="#/cgpa">{cgpa.cgpa !== null ? `CGPA ${formatGpa(cgpa.cgpa)}` : 'Add grades'} <span aria-hidden="true">→</span></a>
+        </div>
       </header>
 
-      <div className="summary">
-        <SummaryCard label="Degree" section={degreeSection} empty="IUB hasn’t published a checklist for this intake yet."/>
-        {minor && <SummaryCard label={`${minor.name} minor`} section={minorSection} empty="No published checklist for this minor yet."/>}
+      <div className="progress">
+        <ProgressRow label="Degree" section={degreeSection} onExplain={openRecords} empty="IUB hasn’t published a checklist for this intake yet."/>
+        {minor && <ProgressRow label={`${minor.name} minor`} section={minorSection} onExplain={openRecords} empty="No published checklist for this minor yet."/>}
       </div>
-      <p className="summary-foot">
-        <span>{plural(progress.completedCount, 'course')} ticked · {progress.completedCredits} cr{outside.length > 0 && ` · ${outside.length} outside this checklist`}</span>
-        <span className="summary-links">
-          <a href="#/cgpa">{cgpa.cgpa !== null ? `CGPA ${formatGpa(cgpa.cgpa)}` : 'Add grades for your CGPA'}</a>
-          <button type="button" className="text-button" onClick={openRecords}>How these numbers work</button>
-          <button type="button" className="text-button" onClick={printReport}>Save report (PDF)</button>
-        </span>
-      </p>
       <p className="visually-hidden" aria-live="polite">
         {`Degree: ${degreeSection.hasTarget ? `${degreeSection.estimate ? 'about ' : ''}${range(degreeSection.remaining)} credits left` : 'no checklist'}.`}
         {minor ? ` Minor: ${minorSection.hasTarget ? `${minorSection.estimate ? 'about ' : ''}${range(minorSection.remaining)} credits left` : 'no checklist'}.` : ''}
@@ -414,18 +413,20 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
         <button type="button" aria-pressed={view === 'left'} onClick={() => changeView('left')}>What’s left</button>
         <button type="button" aria-pressed={view === 'degree'} onClick={() => changeView('degree')}>Degree</button>
         {minor && <button type="button" aria-pressed={view === 'minor'} onClick={() => changeView('minor')}>Minor</button>}
-        <button type="button" aria-pressed={view === 'records'} onClick={() => changeView('records')}>
-          Sources{missingCount > 0 && <span className="count" aria-label={`, ${missingCount} records missing`}>{missingCount}</span>}
-        </button>
+        <button type="button" aria-pressed={view === 'records'} onClick={() => changeView('records')}>Sources</button>
       </nav>
 
-      {view === 'records' && <Records degree={degree} minorCurriculum={minorCurriculum} minor={minor} recordsRef={recordsRef}/>}
+      {view === 'records' && <Records degree={degree} minorCurriculum={minorCurriculum} minor={minor} recordsRef={recordsRef} edition={edition} term={term}/>}
       {view === 'left' && <div className="checklist">
         <LeftView degreeSection={degreeSection} minorSection={minorSection} minor={minor} toggleCourse={toggleCourse} checkedCount={checked.length}/>
         <OutsideCourses courses={outside} removeCourse={removeCourse}/>
       </div>}
       {(view === 'degree' || view === 'minor') && (
         <div className="checklist">
+          {section.groups.length > 0 && <div className="view-hint">
+            <p>{checked.length ? 'Tick each course you’ve passed; untick to undo.' : <><strong>Start here:</strong> tick each course you’ve passed. Search by code to find one fast.</>}</p>
+            <button type="button" className="text-button" onClick={() => setOpenAll(openAll ? false : true)}>{openAll ? 'Close all groups' : 'Open all groups'}</button>
+          </div>}
           {section.groups.length > 0 && <div className="checklist-tools">
             <input type="search" className="course-search" aria-label="Search courses" placeholder="Find a course" value={query} onChange={(event) => setQuery(event.target.value)}/>
             <div className="segmented" role="group" aria-label="Show courses">
@@ -441,10 +442,10 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
           </div>
           <div className="course-groups" key={view}>
             {entries.map((entry) => (entry.cluster ? (
-              <Cluster key={`cluster:${entry.cluster}:${narrowed}`} entry={entry} open={narrowed}>
-                {entry.items.map((item) => <Group key={`${item.group.id}:${narrowed}`} {...groupProps(item)} titleOverride={item.short}/>)}
+              <Cluster key={`cluster:${entry.cluster}:${groupKey}`} entry={entry} open={openAll ?? narrowed}>
+                {entry.items.map((item) => <Group key={`${item.group.id}:${groupKey}`} {...groupProps(item)} titleOverride={item.short}/>)}
               </Cluster>
-            ) : <Group key={`${entry.group.id}:${narrowed}`} {...groupProps(entry)}/>))}
+            ) : <Group key={`${entry.group.id}:${groupKey}`} {...groupProps(entry)}/>))}
           </div>
           {view === 'degree' && <OutsideCourses courses={outside} removeCourse={removeCourse}/>}
         </div>

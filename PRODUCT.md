@@ -39,6 +39,8 @@ Turn IUB’s published curriculum and the student’s own completed-course selec
 - Use the B.Sc. in Computer Science (CSC), Autumn 2021 intake, as the first curriculum to verify. The complete degree requirements and any later changes for this intake still need confirmation from an official CSC course plan. Show when a curriculum is unverified or unavailable so the student can tell when a remaining-credit total cannot be calculated.
 - The CGPA page uses IUB’s Uniform Grading System and the Green Book rule that only the latest grade of a retaken course counts. IUB doesn’t say whether W, I, P, S, U and Y count in the CGPA’s credits, so they are left out and the page says so.
 - Targets: the student types a CGPA they want next semester (or by graduation) and gets routes: the fewest courses, the easiest grades, and a balanced one in between. Each route says which courses to retake and the grade needed in each. The student can rule out courses they won’t retake and set a credit limit. Routes are arithmetic, not predictions or IUB advice.
+- The CGPA page is interactive: grades are picked from tappable pills, a target slider and ring update routes and the projected CGPA live, and hints show what a retake or a planned grade does to the CGPA.
+- The logo uses the maker’s pixel doodle from their portfolio; it waves and gives a thumbs-up as students tick courses.
 - Open decisions include which other programs and curriculum versions to support first and how to refresh the published curriculum data.
 
 ## Evidence on Hand

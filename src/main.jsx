@@ -11,6 +11,7 @@ import {
 import PlannerResults from './PlannerResults.jsx';
 import CgpaPage from './CgpaPage.jsx';
 import Report, { reportFileName } from './Report.jsx';
+import PixelBuddy, { cheer } from './PixelBuddy.jsx';
 import './styles.css';
 
 const yearNow = new Date().getFullYear();
@@ -143,6 +144,7 @@ function App() {
       });
     } else {
       setMyCourses((previous) => ({ ...previous, [course.key]: { code: course.code, title: course.title, credits: course.credits } }));
+      cheer();
     }
   }
 
@@ -197,9 +199,12 @@ function App() {
       <a className="skip-link" href="#main" onClick={skipToMain}>Skip to content</a>
       <header className="site-header">
         <div className="container header-layout">
-          <a className="brand" href="#/" aria-label="CreditMap home">Credit<span>Map</span></a>
+          <a className="brand" href="#/" aria-label="CreditMap home">
+            <PixelBuddy/>
+            <span className="brand-name">Credit<span>Map</span></span>
+          </a>
           <nav className="site-nav" aria-label="Main">
-            {navItem('planner', '#/', 'Planner')}
+            {navItem('planner', '#/', 'Courses')}
             {navItem('cgpa', '#/cgpa', <>CGPA{cgpa.cgpa !== null && <span className="nav-badge">{formatGpa(cgpa.cgpa)}</span>}</>)}
           </nav>
           <a className="header-source" href={sourceUrl} target="_blank" rel="noreferrer">IUB <span aria-hidden="true">↗</span></a>
@@ -235,20 +240,17 @@ function App() {
             printReport={printReport}
           />
         ) : <>
-          <div className={ready ? 'intro intro-compact' : 'intro'}>
-            <h1>Course planner</h1>
-            <p>Tick the courses you’ve finished and see what’s left for your IUB degree.</p>
-          </div>
+          {!ready && <div className="intro">
+            <p className="eyebrow">For IUB undergraduates</p>
+            <h1>See exactly what’s left for your degree.</h1>
+            <p>Pick your program, tick the courses you’ve passed, and CreditMap lists every course and credit you still need. Then add grades to see your CGPA and plan for a target.</p>
+          </div>}
 
-          <div className="workspace">
-            <aside className={ready && !editing ? 'panel setup-panel setup-collapsed' : 'panel setup-panel'} aria-labelledby="setup-title">
+          <div className={ready ? 'workspace workspace-results' : 'workspace'}>
+            {(!ready || editing) && <aside className="panel setup-panel" aria-labelledby="setup-title">
               <div className="setup-heading">
-                <h2 id="setup-title">Your plan</h2>
-                {ready && <button type="button" className="edit-plan" aria-controls="plan-form" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-                  {editing ? 'Hide' : 'Edit'}
-                </button>}
+                <h2 id="setup-title">{ready ? 'Change your plan' : 'Your plan'}</h2>
               </div>
-              <p className="collapsed-details">{ready && `${program.shortName} · ${plan.semester} ${plan.year}${minor ? ` · ${minor.name} minor` : ''}`}</p>
               <form id="plan-form" onSubmit={submitPlan}>
                 <div className="field">
                   <label htmlFor="school">School</label>
@@ -302,7 +304,7 @@ function App() {
                 <button className={ready ? 'button button-done' : 'button'} type="submit">{ready ? 'Done' : 'Show my checklist'}</button>
                 {ready && <p className="form-hint">Changed major? Your ticked courses stay. Ones that match the new major are ticked there too.</p>}
               </form>
-            </aside>
+            </aside>}
 
             <section className="panel results-panel" aria-labelledby="results-title" tabIndex={-1} ref={resultsRef}>
               {ready ? <PlannerResults
@@ -319,14 +321,15 @@ function App() {
                 removeCourse={removeCourse}
                 cgpa={cgpa}
                 printReport={printReport}
+                changePlan={editing ? null : () => setEditing(true)}
               /> : (
                 <div className="results-empty">
                   <h2 id="results-title">{submitted ? 'Finish your plan' : 'How it works'}</h2>
                   {submitted ? <p>Choose your major and admission term to see the checklist again.</p> : (
                     <ol className="steps">
-                      <li><strong>Pick your major</strong> and the semester you were admitted.</li>
-                      <li><strong>Tick the courses you’ve finished.</strong> The “What’s left” tab then lists exactly what you still need.</li>
-                      <li><strong>Add your grades</strong> on the CGPA page to see your CGPA and plan next semester.</li>
+                      <li><span className="step-number">1</span><strong>Choose your program</strong><span>Major, minor and the semester you joined IUB.</span></li>
+                      <li><span className="step-number">2</span><strong>Tick what you’ve passed</strong><span>“What’s left” then shows every course you still need.</span></li>
+                      <li><span className="step-number">3</span><strong>Add grades, plan your CGPA</strong><span>See your CGPA and the grades you need for a target.</span></li>
                     </ol>
                   )}
                 </div>
