@@ -511,43 +511,113 @@ details[open] > summary > .disclosure { transform: translateY(-1px) rotate(45deg
   .nav-badge { display: none; }
 }
 
-/* ---- Printable report (Save as PDF) ------------------------------------------- */
+/* ---- Printable report (Save PDF) ---------------------------------------------- */
+/* A4, set in Geist. Colours print exactly, so badges and bars keep their fills. */
 .print-report { display: none; }
 
 @media print {
-  @page { size: A4; margin: 14mm 14mm 16mm; }
+  @page {
+    size: A4;
+    margin: 14mm 13mm 16mm;
+    @bottom-left { content: "CreditMap · unofficial progress report"; color: #7a817b; font: 500 7.5pt Geist, 'Segoe UI', sans-serif; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); color: #7a817b; font: 500 7.5pt Geist, 'Segoe UI', sans-serif; }
+  }
   html, body { background: #fff !important; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .skip-link, .site-header, #main, .site-footer, dialog { display: none !important; }
-  .print-report { display: block; color: #111; font-size: 9.5pt; line-height: 1.4; }
-  .print-report h1 { font-size: 17pt; font-weight: 700; letter-spacing: -.02em; }
-  .print-report h2 { display: flex; align-items: baseline; gap: 8pt; margin: 14pt 0 5pt; font-size: 11.5pt; font-weight: 700; break-after: avoid; }
-  .print-report h2 span, .report-left h3 span { color: #555; font-size: 8.5pt; font-weight: 500; }
-  .report-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12pt; padding-bottom: 6pt; border-bottom: 1.5pt solid #285642; }
-  .report-brand { font-size: 10pt; font-weight: 740; letter-spacing: -.03em; }
-  .report-brand span { color: #285642; }
-  .report-date { color: #444; font-size: 8.5pt; }
-  .report-disclaimer { margin-top: 5pt; color: #555; font-size: 8pt; }
-  .report-plan { margin-top: 8pt; font-size: 10pt; }
-  .report-stats { display: flex; margin-top: 10pt; border: .75pt solid #bbb; border-radius: 4pt; }
-  .report-stats > div { display: flex; flex: 1; flex-direction: column; padding: 6pt 9pt; }
-  .report-stats > div + div { border-left: .75pt solid #bbb; }
-  .report-stats span { color: #444; font-size: 7.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-  .report-stats strong { font-size: 16pt; font-weight: 720; font-variant-numeric: tabular-nums; }
-  .report-stats .report-word { padding-top: 4pt; font-size: 10.5pt; }
-  .report-stats small { color: #555; font-size: 7.5pt; }
-  .report-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
-  .report-table th, .report-table td { padding: 2.5pt 5pt; border-bottom: .5pt solid #ccc; text-align: left; vertical-align: top; }
-  .report-table thead th { border-bottom: .75pt solid #555; color: #444; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .04em; }
-  .report-table tr { break-inside: avoid; }
-  .report-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .report-table .code { white-space: nowrap; font-weight: 650; }
-  .report-table tfoot td { border-bottom: 0; border-top: .75pt solid #555; color: #333; font-weight: 600; }
-  .report-line { margin-top: 5pt; }
-  .report-left { margin-top: 6pt; break-inside: avoid-page; }
-  .report-left h3 { font-size: 10pt; font-weight: 700; }
-  .report-left ul { margin: 3pt 0 0; padding-left: 13pt; }
-  .report-left li { margin-top: 2pt; }
-  .report-foot { margin-top: 16pt; padding-top: 6pt; border-top: .5pt solid #bbb; color: #555; font-size: 7.5pt; }
+  .print-report { display: block; color: #1c201d; font-size: 9.2pt; line-height: 1.42; }
+  .rp-small { color: #5b635d; font-size: 7.8pt; line-height: 1.4; }
+  .rp-label { display: block; color: #5b635d; font-size: 6.9pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+
+  /* Header */
+  .rp-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 9pt; border-bottom: 1.4pt solid #285642; }
+  .rp-brand { display: flex; align-items: center; gap: 8pt; }
+  .rp-logo { display: flex; align-items: flex-end; justify-content: center; width: 30pt; height: 30pt; overflow: hidden; border-radius: 8pt; background: #111; }
+  .rp-sprite { display: block; width: 28pt; height: auto; margin-bottom: -.5pt; }
+  .rp-wordmark { font-size: 15pt; font-weight: 760; letter-spacing: -.035em; }
+  .rp-wordmark span { color: #285642; }
+  .rp-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2pt; }
+  .rp-kicker { color: #285642; font-size: 8pt; font-weight: 760; letter-spacing: .1em; text-transform: uppercase; }
+
+  /* Student */
+  .rp-student { margin-top: 13pt; }
+  .rp-student h1 { font-size: 19pt; font-weight: 760; line-height: 1.15; letter-spacing: -.035em; }
+  .rp-student p { margin-top: 3pt; color: #3f4741; font-size: 9.5pt; }
+  .rp-student .rp-small { margin-top: 2pt; color: #6b736c; font-size: 7.8pt; }
+
+  /* Summary card */
+  .rp-summary { display: grid; grid-template-columns: 1.2fr .95fr 1.6fr; margin-top: 12pt; overflow: hidden; border: .8pt solid #dfe3da; border-radius: 9pt; background: #f5f7f2; break-inside: avoid; }
+  .rp-summary > * { padding: 11pt 12pt; }
+  .rp-summary > * + * { border-left: .8pt solid #dfe3da; }
+  .rp-cgpa { display: flex; align-items: center; gap: 10pt; }
+  .rp-stat { display: flex; flex-direction: column; gap: 1pt; }
+  .rp-ring { flex: none; width: 50pt; height: 50pt; }
+  .rp-ring-track { fill: none; stroke: #e1e5dd; stroke-width: 5; }
+  .rp-ring-fill { fill: none; stroke: #285642; stroke-width: 5; stroke-linecap: round; }
+  .rp-big { display: block; white-space: nowrap; font-size: 24pt; font-weight: 780; line-height: 1.05; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .rp-big span { color: #7a817b; font-size: 9pt; font-weight: 560; letter-spacing: 0; }
+  .rp-mid { display: block; margin: 1pt 0; font-size: 17pt; font-weight: 760; line-height: 1.1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  .rp-standing { display: inline-block; margin-top: 3pt; padding: 1.5pt 6pt; border-radius: 99pt; background: #eceee8; color: #3f4741; font-size: 7.2pt; font-weight: 700; }
+  .rp-tone-good { background: #e1eee4; color: #285642; }
+  .rp-tone-warn { background: #fbefd9; color: #8a5a12; }
+  .rp-progresses { display: grid; align-content: center; gap: 8pt; }
+  .rp-progress-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6pt; }
+  .rp-progress-left { color: #5b635d; font-size: 8pt; white-space: nowrap; }
+  .rp-progress-left strong { color: #1c201d; font-size: 10.5pt; font-variant-numeric: tabular-nums; }
+  .rp-bar { height: 5pt; margin: 3pt 0 2pt; overflow: hidden; border-radius: 99pt; background: #dde2d9; }
+  .rp-bar span { display: block; height: 100%; border-radius: inherit; background: #285642; }
+
+  /* Sections */
+  .rp-section { margin-top: 16pt; }
+  .rp-section h2 { display: flex; align-items: baseline; gap: 8pt; margin-bottom: 6pt; font-size: 12pt; font-weight: 740; letter-spacing: -.02em; break-after: avoid; }
+  .rp-section h2 span, .rp-left h3 span { color: #6b736c; font-size: 8pt; font-weight: 520; letter-spacing: 0; }
+  .rp-keep { break-inside: avoid; }
+
+  /* Tables */
+  .rp-table { width: 100%; border-collapse: collapse; font-size: 8.6pt; }
+  .rp-table thead { display: table-header-group; }
+  .rp-table thead th { padding: 4pt 6pt; border-bottom: 1pt solid #1c201d; color: #4d554f; font-size: 6.8pt; font-weight: 700; letter-spacing: .08em; text-align: left; text-transform: uppercase; }
+  .rp-table td { padding: 2.8pt 6pt; line-height: 1.4; border-bottom: .5pt solid #e5e8e1; vertical-align: middle; }
+  .rp-table tbody tr:nth-child(even) td { background: #f8f9f6; }
+  .rp-table tr { break-inside: avoid; }
+  .rp-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .rp-table thead .num { text-align: right; }
+  .rp-table .center, .rp-table thead .center { text-align: center; }
+  .rp-table .code { color: #285642; font-weight: 700; white-space: nowrap; }
+  .rp-table tfoot { display: table-row-group; }
+  .rp-table tfoot td { padding-top: 6pt; border-top: 1pt solid #1c201d; border-bottom: 0; color: #3f4741; font-weight: 600; }
+  .rp-table tfoot strong { color: #1c201d; }
+  .rp-grade { display: inline-block; min-width: 22pt; padding: 1pt 4pt; line-height: 1.3; border-radius: 4pt; font-size: 7.8pt; font-weight: 760; text-align: center; }
+  .rp-grade-a { background: #285642; color: #fff; }
+  .rp-grade-b { background: #d9e8dd; color: #1f4836; }
+  .rp-grade-c { background: #eceee8; color: #3f4741; }
+  .rp-grade-d { background: #fbefd9; color: #7a4f10; }
+  .rp-grade-f { background: #8a5a12; color: #fff; }
+  .rp-grade-other, .rp-grade-none { border: .6pt solid #c9cdc5; color: #5b635d; }
+  .rp-retake { margin-left: 6pt; color: #8a5a12; font-size: 7.4pt; font-weight: 600; }
+
+  /* Next semester */
+  .rp-plan { display: grid; grid-template-columns: minmax(0, 1fr) 118pt; align-items: start; gap: 10pt; }
+  .rp-plan-stats { display: grid; gap: 7pt; padding: 9pt 11pt; border: .8pt solid #dfe3da; border-radius: 8pt; background: #f5f7f2; }
+
+  /* What's left */
+  .rp-left + .rp-left { margin-top: 12pt; }
+  .rp-left h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8pt; margin-bottom: 6pt; padding-bottom: 4pt; border-bottom: .8pt solid #1c201d; font-size: 10pt; font-weight: 740; break-after: avoid; }
+  .rp-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6pt; }
+  .rp-card { padding: 7pt 9pt; border: .8pt solid #e2e5de; border-radius: 7pt; break-inside: avoid; }
+  .rp-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6pt; font-size: 8.6pt; }
+  .rp-badge { flex: none; padding: 1pt 6pt; border-radius: 99pt; background: #eceee8; color: #3f4741; font-size: 7pt; font-weight: 700; white-space: nowrap; }
+  .rp-badge-required { background: #e1eee4; color: #285642; }
+  .rp-codes { display: flex; flex-wrap: wrap; gap: 2.5pt; margin-top: 4pt; }
+  .rp-codes span { padding: .5pt 4pt; border-radius: 3pt; background: #f1f3ee; color: #3f4741; font-size: 7pt; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rp-codes em { align-self: center; color: #6b736c; font-size: 7pt; }
+  .rp-warn { color: #8a5a12; }
+  .rp-note { margin-top: 6pt; }
+
+  /* Closing notes */
+  .rp-notes { display: grid; gap: 5pt; margin-top: 16pt; padding: 10pt 12pt; border: .8pt solid #dfe3da; border-radius: 8pt; background: #f5f7f2; }
+  .rp-scale { display: flex; flex-wrap: wrap; gap: 3pt 10pt; margin-top: 3pt; font-size: 8pt; font-variant-numeric: tabular-nums; }
+  .rp-scale b { color: #285642; }
 }
 
 /* ---- Logo: the maker's pixel doodle in a dark tile, with the CreditMap tick ------ */

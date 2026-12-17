@@ -1,38 +1,83 @@
-// A one-page-style progress report, shown only when printing or saving as PDF.
+// The printable report (Save PDF). Hidden on screen; the print styles lay it out on A4.
 // Everything comes from what the student entered in this tab.
-import { gradePoint, summarize, combine, standing, formatGpa } from './cgpa.js';
+import { gradePoint, summarize, combine, standing, formatGpa, gradeScale } from './cgpa.js';
 import { leftToDo } from './progress.js';
 import { formatCode } from './import/rules.js';
+import { BuddySprite } from './PixelBuddy.jsx';
 
 const displayCode = (code) => (code.includes(' ') ? code : formatCode(code));
 const range = ({ min, max }) => (min === max ? `${min}` : `${min}–${max}`);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const shortTitle = (title) => title.split(' · ').at(-1);
 
 export const reportFileName = (date = new Date()) => `CreditMap report ${date.toISOString().slice(0, 10)}`;
 
-function LeftList({ label, section }) {
+// Grade badges by band: A green, B soft green, C neutral, D soft amber, F amber, others outlined.
+export function gradeBand(grade) {
+  if (!grade) return 'none';
+  if (/^A/.test(grade)) return 'a';
+  if (/^B/.test(grade)) return 'b';
+  if (/^C/.test(grade)) return 'c';
+  if (/^D/.test(grade)) return 'd';
+  if (grade === 'F') return 'f';
+  return 'other';
+}
+
+function Ring({ value }) {
+  const share = value === null ? 0 : Math.max(1, Math.min(100, (value / 4) * 100));
+  return (
+    <svg className="rp-ring" viewBox="0 0 44 44" aria-hidden="true">
+      <circle className="rp-ring-track" cx="22" cy="22" r="18" pathLength="100"/>
+      {value !== null && <circle className="rp-ring-fill" cx="22" cy="22" r="18" pathLength="100" strokeDasharray={`${share} 100`} transform="rotate(-90 22 22)"/>}
+    </svg>
+  );
+}
+
+function Progress({ label, name, section }) {
+  if (!section?.hasTarget) return null;
+  const { totals, published, remaining, estimate } = section;
+  const total = published ? published.min : totals.tracked.target;
+  const share = total ? Math.min(100, (totals.tracked.earned / total) * 100) : 0;
+  return (
+    <div className="rp-progress">
+      <div className="rp-progress-top">
+        <span className="rp-label">{label}</span>
+        <span className="rp-progress-left"><strong>{remaining.max === 0 ? 'Done' : `${estimate ? 'about ' : ''}${range(remaining)}`}</strong>{remaining.max === 0 ? '' : ' cr left'}</span>
+      </div>
+      <div className="rp-bar"><span style={{ width: `${share}%` }}/></div>
+      <p className="rp-small">{totals.tracked.earned} of {published ? range(published) : totals.tracked.target} credits done{name ? ` · ${name}` : ''}</p>
+    </div>
+  );
+}
+
+function LeftCards({ label, section }) {
   if (!section?.groups.length) return null;
   const left = leftToDo(section);
-  const required = left.items.filter(({ kind }) => kind === 'required');
-  const choose = left.items.filter(({ kind }) => kind !== 'required');
+  const ordered = [...left.items.filter(({ kind }) => kind === 'required'), ...left.items.filter(({ kind }) => kind !== 'required')];
   return (
-    <section className="report-left">
-      <h3>{label} <span>{left.requiredCourses ? `${plural(left.requiredCourses, 'required course')} + ` : ''}{plural(choose.length, 'choice')} · {left.creditsLeft} cr in listed requirements</span></h3>
-      {left.items.length === 0 && <p>Every listed requirement is ticked.</p>}
-      <ul>
-        {required.map((item) => (
-          <li key={item.id}><strong>{item.title}</strong> ({plural(item.courses.length, 'course')}, {item.creditsLeft} cr): {item.courses.map(({ code }) => code).join(', ')}</li>
-        ))}
-        {choose.map((item) => (
-          <li key={item.id}><strong>{item.title}</strong>: pick {item.creditsLeft} more cr
-            {item.subset ? `, including ${item.subset.credits} cr from ${item.subset.from.join('/')}` : ''}
-            {item.courses.length === 0 && item.alsoFrom.length > 0 && <> from {item.alsoFrom.map((title) => title.split(' · ').at(-1)).join(', ')}</>}
-            {item.courses.length > 0 && <> from {item.courses.length > 12 ? `${plural(item.courses.length, 'option')}, e.g. ${item.courses.slice(0, 8).map(({ code }) => code).join(', ')}…` : item.courses.map(({ code }) => code).join(', ')}</>}
-          </li>
-        ))}
-        {section.unmapped > 0 && <li>Plus about {section.unmapped} cr IUB lists without a course list.</li>}
-        {left.unclear.length > 0 && <li>Not confirmed: {left.unclear.map(({ title }) => title).join('; ')}.</li>}
-      </ul>
+    <section className="rp-left">
+      <h3>{label}<span>{left.items.length ? `${left.creditsLeft} cr in listed requirements${section.unmapped > 0 ? ` + about ${section.unmapped} cr not listed` : ''}` : 'Every listed requirement is ticked'}</span></h3>
+      <div className="rp-cards">
+        {ordered.map((item) => {
+          const required = item.kind === 'required';
+          const options = item.courses.length ? item.courses : [];
+          const shown = required ? options : options.slice(0, 14);
+          const sources = item.alsoFrom ?? [];
+          return (
+            <div key={item.id} className="rp-card">
+              <div className="rp-card-head">
+                <strong>{item.title}</strong>
+                <span className={required ? 'rp-badge rp-badge-required' : 'rp-badge'}>{required ? `${plural(item.courses.length, 'course')} · ${item.creditsLeft} cr` : `Pick ${item.creditsLeft} cr`}</span>
+              </div>
+              {item.subset && <p className="rp-small rp-warn">Must include {item.subset.credits} cr from {item.subset.from.join(', ')}</p>}
+              {!options.length && sources.length > 0 && <p className="rp-small">From: {sources.map(shortTitle).join(', ')}</p>}
+              {options.length > 0 && sources.length > 0 && <p className="rp-small">Extra courses from {sources.map(shortTitle).join(', ')} also count</p>}
+              {shown.length > 0 && <p className="rp-codes">{shown.map(({ code }) => <span key={code}>{code}</span>)}{options.length > shown.length && <em>+{options.length - shown.length} more</em>}</p>}
+            </div>
+          );
+        })}
+      </div>
+      {left.unclear.length > 0 && <p className="rp-small rp-note">Not confirmed by IUB yet: {left.unclear.map(({ title }) => title).join('; ')}.</p>}
     </section>
   );
 }
@@ -53,71 +98,119 @@ export default function Report({ program, term, edition, minor, sections, myCour
   const [degreeSection, minorSection] = sections ?? [];
   const made = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const targetValue = Number(target);
+  const hasTarget = target && Number.isFinite(targetValue) && targetValue > 0 && targetValue <= 4;
+  const ungraded = rows.filter(({ grade }) => !grade).length;
+  const hasTitles = rows.some(({ title }) => title);
+  const hasLeft = degreeSection?.groups.length > 0 || (minor && minorSection?.groups.length > 0);
 
   return (
     <article className="print-report" aria-label="Printable report">
-      <header className="report-head">
-        <div>
-          <p className="report-brand">Credit<span>Map</span></p>
-          <h1>Academic progress report</h1>
+      <header className="rp-head">
+        <div className="rp-brand">
+          <span className="rp-logo"><BuddySprite className="rp-sprite"/></span>
+          <span className="rp-wordmark">Credit<span>Map</span></span>
         </div>
-        <p className="report-date">Made {made}</p>
+        <div className="rp-head-right">
+          <span className="rp-kicker">Academic progress report</span>
+          <span className="rp-small">Made {made}</span>
+        </div>
       </header>
-      <p className="report-disclaimer">Unofficial summary of what the student entered in CreditMap. iRAS and the IUB Registrar hold the official record.</p>
 
-      {program && <p className="report-plan"><strong>{program.name}</strong> · {term} intake{minor ? ` · ${minor.name} minor` : ''}{edition ? ` · ${edition}` : ''}</p>}
+      <section className="rp-student">
+        <h1>{program ? program.name : 'Grades and CGPA'}</h1>
+        {program && <p>{term} intake{minor ? ` · ${minor.name} minor` : ''}</p>}
+        {edition && <p className="rp-small">Checklist: {edition}</p>}
+      </section>
 
-      <div className="report-stats">
-        <div><span>CGPA</span><strong>{formatGpa(now.cgpa)}</strong><small>{now.gpaCredits} credits counted</small></div>
-        <div><span>Credits earned</span><strong>{now.earned}</strong><small>passed, including P and S</small></div>
-        <div><span>Standing</span><strong className="report-word">{state?.label ?? '—'}</strong><small>{iras ? `iRAS shows ${iras}` : 'needs 2.00 to graduate'}</small></div>
-        {degreeSection?.hasTarget && <div><span>Degree left</span><strong>{degreeSection.estimate ? '≈' : ''}{range(degreeSection.remaining)}</strong><small>credits</small></div>}
-        {minor && minorSection?.hasTarget && <div><span>Minor left</span><strong>{minorSection.estimate ? '≈' : ''}{range(minorSection.remaining)}</strong><small>credits</small></div>}
-      </div>
+      <section className="rp-summary">
+        <div className="rp-cgpa">
+          <Ring value={now.cgpa}/>
+          <div>
+            <span className="rp-label">CGPA</span>
+            <strong className="rp-big">{formatGpa(now.cgpa)}<span> / 4.00</span></strong>
+            {state && <span className={`rp-standing rp-tone-${state.tone}`}>{state.label}</span>}
+          </div>
+        </div>
+        <div className="rp-stat">
+          <span className="rp-label">Credits earned</span>
+          <strong className="rp-mid">{now.earned}</strong>
+          <span className="rp-small">{now.gpaCredits} counted in the CGPA</span>
+          {iras && <span className="rp-small">iRAS shows {iras}</span>}
+        </div>
+        <div className="rp-progresses">
+          <Progress label="Degree" section={degreeSection}/>
+          {minor && <Progress label="Minor" name={minor.name} section={minorSection}/>}
+          {!degreeSection?.hasTarget && <p className="rp-small">Choose a program in CreditMap to see degree progress.</p>}
+        </div>
+      </section>
 
-      <h2>Courses and grades <span>{plural(rows.length, 'course')}</span></h2>
-      {rows.length === 0 ? <p>No courses entered.</p> : (
-        <table className="report-table">
-          <thead><tr><th>Course</th><th>Title</th><th className="num">Credits</th><th>Grade</th><th className="num">Points</th></tr></thead>
-          <tbody>
-            {rows.map(({ key, code, title, credits, grade }) => (
-              <tr key={key}>
-                <td className="code">{code}</td><td>{title}</td><td className="num">{credits}</td><td>{grade || '—'}</td>
-                <td className="num">{gradePoint(grade) !== null && credits > 0 ? (gradePoint(grade) * credits).toFixed(1) : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot><tr><td colSpan={2}>CGPA = {now.quality.toFixed(1)} quality points ÷ {now.gpaCredits} credits</td><td className="num">{now.gpaCredits}</td><td/><td className="num">{now.quality.toFixed(1)}</td></tr></tfoot>
-        </table>
+      <section className="rp-section">
+        <h2>Courses and grades<span>{plural(rows.length, 'course')}{ungraded ? ` · ${ungraded} without a grade` : ''}</span></h2>
+        {rows.length === 0 ? <p className="rp-small">No courses entered.</p> : (
+          <table className="rp-table">
+            <thead><tr><th>Course</th>{hasTitles && <th>Title</th>}<th className="num">Credits</th><th className="center">Grade</th><th className="num">Points</th></tr></thead>
+            <tbody>
+              {rows.map(({ key, code, title, credits, grade }) => (
+                <tr key={key}>
+                  <td className="code">{code}</td>
+                  {hasTitles && <td>{title}</td>}
+                  <td className="num">{credits}</td>
+                  <td className="center"><span className={`rp-grade rp-grade-${gradeBand(grade)}`}>{grade || '—'}</span></td>
+                  <td className="num">{gradePoint(grade) !== null && credits > 0 ? (gradePoint(grade) * credits).toFixed(1) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><td colSpan={hasTitles ? 2 : 1}>CGPA = {now.quality.toFixed(1)} quality points ÷ {now.gpaCredits} credits = <strong>{formatGpa(now.cgpa)}</strong></td><td className="num">{now.gpaCredits}</td><td/><td className="num">{now.quality.toFixed(1)}</td></tr></tfoot>
+          </table>
+        )}
+      </section>
+
+      {plannedRows.length > 0 && (
+        <section className="rp-section rp-keep">
+          <h2>Next semester plan<span>{plural(plannedRows.length, 'course')}</span></h2>
+          <div className="rp-plan">
+            <table className="rp-table">
+              <thead><tr><th>Course</th><th>Title</th><th className="num">Credits</th><th className="center">Expected</th></tr></thead>
+              <tbody>
+                {plannedRows.map(({ key, code, title, credits, grade, retakeOf }) => (
+                  <tr key={key}>
+                    <td className="code">{code}</td>
+                    <td>{title}{retakeOf && <span className="rp-retake">retake, replaces {retakeOf}</span>}</td>
+                    <td className="num">{credits}</td>
+                    <td className="center"><span className={`rp-grade rp-grade-${gradeBand(grade)}`}>{grade || '—'}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="rp-plan-stats">
+              <div><span className="rp-label">Semester GPA</span><strong className="rp-mid">{formatGpa(semester.cgpa)}</strong></div>
+              <div><span className="rp-label">CGPA after</span><strong className="rp-mid">{formatGpa(after.cgpa)}</strong></div>
+              {hasTarget && <div>
+                <span className="rp-label">Target</span>
+                <strong className="rp-mid">{targetValue.toFixed(2)}</strong>
+                {after.cgpa !== null && <span className={after.cgpa >= targetValue ? 'rp-standing rp-tone-good' : 'rp-standing rp-tone-warn'}>{after.cgpa >= targetValue ? 'Met' : 'Not met yet'}</span>}
+              </div>}
+            </div>
+          </div>
+        </section>
       )}
 
-      {plannedRows.length > 0 && <>
-        <h2>Next semester plan <span>{plural(plannedRows.length, 'course')}</span></h2>
-        <table className="report-table">
-          <thead><tr><th>Course</th><th>Title</th><th className="num">Credits</th><th>Expected</th><th/></tr></thead>
-          <tbody>
-            {plannedRows.map(({ key, code, title, credits, grade, retakeOf }) => (
-              <tr key={key}><td className="code">{code}</td><td>{title}</td><td className="num">{credits}</td><td>{grade || '—'}</td><td>{retakeOf ? `Retake, replaces ${retakeOf}` : ''}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="report-line">
-          Semester GPA <strong>{formatGpa(semester.cgpa)}</strong> · CGPA after <strong>{formatGpa(after.cgpa)}</strong>
-          {target && Number.isFinite(targetValue) && targetValue > 0 && targetValue <= 4 ? <> · Target <strong>{targetValue.toFixed(2)}</strong>{after.cgpa !== null ? (after.cgpa >= targetValue ? ' (met)' : ' (not met)') : ''}</> : null}
-        </p>
-      </>}
+      {hasLeft && (
+        <section className="rp-section">
+          <h2>What’s left</h2>
+          <LeftCards label="Degree" section={degreeSection}/>
+          {minor && <LeftCards label={`${minor.name} minor`} section={minorSection}/>}
+        </section>
+      )}
 
-      {(degreeSection?.groups.length > 0 || (minor && minorSection?.groups.length > 0)) && <>
-        <h2>What’s left</h2>
-        <LeftList label="Degree" section={degreeSection}/>
-        {minor && <LeftList label={`${minor.name} minor`} section={minorSection}/>}
-      </>}
-
-      <footer className="report-foot">
-        Grades: A 4.00 · A- 3.70 · B+ 3.30 · B 3.00 · B- 2.70 · C+ 2.30 · C 2.00 · C- 1.70 · D+ 1.30 · D 1.00 · F 0.00 (IUB Uniform Grading System).
-        Only the latest grade of a retaken course counts. W, I, P, S, U and Y are left out of the CGPA.
-        Course lists come from IUB’s published curricula and may be estimates.
-      </footer>
+      <section className="rp-notes rp-keep">
+        <div>
+          <span className="rp-label">IUB grading scale</span>
+          <p className="rp-scale">{gradeScale.map(([grade, points]) => <span key={grade}><b>{grade}</b> {points.toFixed(2)}</span>)}</p>
+        </div>
+        <p className="rp-small">Only the latest grade of a retaken course counts. W, I, P, S, U and Y are left out of the CGPA. Course lists come from IUB’s published curricula; figures marked “about” are estimates.</p>
+        <p className="rp-small"><strong>Unofficial.</strong> Made with CreditMap from the student’s own entries. iRAS and the IUB Registrar hold the official record.</p>
+      </section>
     </article>
   );
 }

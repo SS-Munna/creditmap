@@ -80,6 +80,20 @@ Forest green (#285642) marks actions, links, checkboxes, focus, progress and fin
 - **Retake window**: a modal with checkboxes for courses the student will retake, each with what an A would add, and an optional credit limit.
 - **Clear data** and **Save PDF** as described in PRODUCT.md; the PDF uses print-only report styles.
 
+## Report (PDF)
+
+`src/Report.jsx`, laid out by the `@media print` block in `src/styles.css`. A4, white, the same green and Geist, sized in points. It should read like a clean academic statement, not a screenshot of the app.
+
+- **Header**: the doodle tile giving a thumbs-up, “CreditMap”, and on the right “Academic progress report” with the date. A green rule underneath.
+- **Student block**: the program name large (“Grades and CGPA” when no program is chosen), the intake and minor, and the checklist edition in small grey.
+- **Summary card**: three panels. The CGPA ring with “3.22 / 4.00” and the standing pill; credits earned with “N counted in the CGPA” and the iRAS figure on its own line; progress bars for degree and minor with “about N cr left”.
+- **Courses and grades**: a table with zebra rows and grade badges by band: A dark green, B light green, C grey, D light amber, F dark amber, W and other codes outlined, no grade a dash. The header repeats on every page and rows never split. The CGPA working (“CGPA = quality points ÷ credits”) appears once, at the end of the table. The Title column is left out when no course has a title.
+- **Next semester plan**: the planned courses with expected grades and amber “retake, replaces F” tags, beside a box with semester GPA, CGPA after, and the target with a Met / Not met yet pill. Kept on one page.
+- **What’s left**: degree, then minor, as two columns of cards. Required groups first with a green badge, choices with “Pick X cr”; course codes are small tags, choice lists stop at 14 with “+N more”. Subset rules are one amber line, and borrowed groups say “Extra courses from X also count”.
+- **Closing box**: the IUB grading scale, how retakes and special grades count, and “Unofficial”, kept together.
+- **Footer** (page margin boxes): “CreditMap · unofficial progress report” and “Page X of Y”.
+- Backgrounds print (`print-color-adjust: exact`). The browser’s suggested file name is “CreditMap report YYYY-MM-DD”.
+
 ## Writing
 
 One idea per line, no repeated caveats. Rules are chips, not sentences. Plain words over symbols: “about 106 credits left”, not “≈106 cr”.
