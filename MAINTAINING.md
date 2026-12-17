@@ -12,6 +12,7 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 ```
 
 - `npm test` runs the Node test suite in `tests/`. It has no extra dependencies.
+- `tests/render.test.js` is the safety net for the screens. It renders the whole app on the server (through Vite, with the project’s own config) for every program, every distinct catalog edition across all intakes, and every minor, with sample courses and grades ticked: the welcome page, What’s left, the Degree, Minor and Sources tabs, the CGPA page and the PDF report. A render fails on a crash, a React warning (such as duplicate keys), a screen that stops appearing, or text showing “NaN”, “undefined”, “Infinity” or “[object Object]”. Each failure names the program, intake, minor and screen. It takes about 8 seconds.
 - `npm run coverage` prints which majors, catalog editions and minors have course lists, with their evidence status.
 - `npm run verify:iub` compares the hand-checked data with IUB’s published program pages (needs internet). It only reports; it changes nothing.
 - `npm run import:iub` refreshes the snapshot of IUB’s published course lists in `src/data/iub/` (needs internet). Review the diff before committing.
@@ -27,7 +28,8 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 | `src/PixelBuddy.jsx` | The animated logo sprite; `cheer()` triggers its thumbs-up |
 | `src/Report.jsx` | The printable report; hidden on screen, shown by the print styles for “Save report (PDF)” |
 | `src/cgpa.js` | Pure CGPA rules: grade points, retakes, standing, and target routes (`findRoutes`: which retakes and grades reach a target) |
-| `src/main.jsx` | App shell: Planner/CGPA navigation (`#/` and `#/cgpa`), the plan form, the shared course record |
+| `src/main.jsx` | Mounts the app in the page and moves old device data into the tab first |
+| `src/App.jsx` | App shell: Planner/CGPA navigation (`#/` and `#/cgpa`), the plan form, the shared course record. `initialView` opens the results on a given tab (used by the render test) |
 | `src/PlannerResults.jsx` | Checklist, What’s left, other courses, sources |
 | `src/CgpaPage.jsx` | CGPA calculator and next-semester planner |
 | `src/*-curricula.js` | Hand-checked curriculum data, transcribed from IUB sources |

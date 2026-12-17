@@ -330,8 +330,8 @@ function Records({ degree, minorCurriculum, minor, recordsRef, edition, term }) 
   );
 }
 
-export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa, printReport, changePlan }) {
-  const [view, setView] = useState(() => (checked.length && degree.groups.length ? 'left' : 'degree'));
+export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa, printReport, changePlan, initialView }) {
+  const [view, setView] = useState(() => initialView ?? (checked.length && degree.groups.length ? 'left' : 'degree'));
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   // null: the default (first unfinished group open); true or false: every group.
