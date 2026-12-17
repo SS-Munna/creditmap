@@ -1,9 +1,12 @@
 // Browser storage helpers. Saved data can be stale, malformed or blocked, so every
 // read is validated and every failure falls back to empty data.
 //
-// The student's plan, courses and grades are saved in this browser on this device
-// (localStorage). Nothing is uploaded. Older versions kept ticks per plan in
-// sessionStorage; readMyCourses moves them into the single course record once.
+// The student's plan, courses and grades are kept only for this browser tab
+// (sessionStorage): they survive a reload and are gone when the tab is closed.
+// Nothing is uploaded. Two older formats are moved in once:
+// - December 2026 builds saved to the device (localStorage); moveDeviceData copies that
+//   into the tab and deletes it from the device.
+// - Earlier builds kept ticks per plan; readMyCourses merges them into one record.
 import { courseKey } from './progress.js';
 import { gradeCodes } from './cgpa.js';
 
@@ -39,12 +42,26 @@ function writeTo(area, key, value) {
   }
 }
 
-export const readSession = (key) => readFrom('sessionStorage', key);
-export const writeSession = (key, value) => writeTo('sessionStorage', key, value);
-export const readLocal = (key) => readFrom('localStorage', key);
-export const writeLocal = (key, value) => writeTo('localStorage', key, value);
+export const readStored = (key) => readFrom('sessionStorage', key);
+export const writeStored = (key, value) => writeTo('sessionStorage', key, value);
 
-export function removeLocal(keys) {
+// Copies anything an older build saved on the device into this tab, then deletes it
+// from the device, so closing the tab really removes it. Run once, before reading.
+export function moveDeviceData() {
+  for (const key of Object.values(storageKeys)) {
+    try {
+      const raw = globalThis.localStorage?.getItem(key);
+      if (raw == null) continue;
+      if (globalThis.sessionStorage?.getItem(key) == null) globalThis.sessionStorage?.setItem(key, raw);
+      globalThis.localStorage.removeItem(key);
+    } catch {
+      // Blocked storage: nothing to move.
+    }
+  }
+}
+
+// Removes the keys from this tab, and from the device in case an old copy is left.
+export function removeStored(keys) {
   for (const key of keys) {
     try {
       globalThis.localStorage?.removeItem(key);
@@ -56,7 +73,7 @@ export function removeLocal(keys) {
 }
 
 export function readSavedPlan() {
-  const saved = readLocal(storageKeys.plan) ?? readSession(storageKeys.plan);
+  const saved = readStored(storageKeys.plan);
   if (!isRecord(saved)) return { ...emptyPlan };
   return Object.fromEntries(Object.keys(emptyPlan).map((field) => (
     [field, typeof saved[field] === 'string' ? saved[field] : emptyPlan[field]]
@@ -64,12 +81,12 @@ export function readSavedPlan() {
 }
 
 export function readPlanOpen() {
-  return (readLocal(storageKeys.planOpen) ?? readSession(storageKeys.planOpen)) === true;
+  return readStored(storageKeys.planOpen) === true;
 }
 
 // Legacy format: { "<school>:<major>:<year>:<semester>": ["ENV206", ...] }.
 export function readSavedChecks() {
-  const saved = readSession(storageKeys.legacyChecks);
+  const saved = readStored(storageKeys.legacyChecks);
   if (!isRecord(saved)) return {};
   return Object.fromEntries(Object.entries(saved)
     .filter(([, entries]) => Array.isArray(entries))
@@ -97,9 +114,9 @@ export function sanitizeCourses(saved) {
 }
 
 export function readMyCourses() {
-  const saved = readLocal(storageKeys.courses);
+  const saved = readStored(storageKeys.courses);
   if (saved !== null) return sanitizeCourses(saved);
-  // First visit after the upgrade: merge every plan's old session ticks.
+  // No course record yet: merge every plan's old ticks.
   const merged = {};
   for (const entries of Object.values(readSavedChecks())) {
     for (const key of entries) merged[key] = { code: key };
@@ -107,16 +124,16 @@ export function readMyCourses() {
   return merged;
 }
 
-export const readPlanned = () => sanitizeCourses(readLocal(storageKeys.planned));
+export const readPlanned = () => sanitizeCourses(readStored(storageKeys.planned));
 
 export function readNumber(key) {
-  const value = readLocal(key);
+  const value = readStored(key);
   return typeof value === 'string' ? value.slice(0, 6) : '';
 }
 
 // Target-route settings: courses the student won't retake, and an optional credit limit.
 export function readRouteOptions() {
-  const saved = readLocal(storageKeys.routeOptions);
+  const saved = readStored(storageKeys.routeOptions);
   if (!isRecord(saved)) return { skip: [], maxCredits: null };
   const skip = Array.isArray(saved.skip) ? [...new Set(saved.skip.filter((key) => typeof key === 'string').map(courseKey))] : [];
   const limit = Number(saved.maxCredits);

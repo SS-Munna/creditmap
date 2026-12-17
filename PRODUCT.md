@@ -32,7 +32,8 @@ Turn IUB’s published curriculum and the student’s own completed-course selec
 ## Capabilities and Constraints
 
 - The full planning workflow must work in phone and desktop browsers.
-- Student-entered selections, courses and grades are saved only in the browser on the student’s own device (localStorage), with a “Clear everything” control. Nothing is uploaded; there is no backend database. (Decided 9 Dec 2026, replacing session-only storage, so grades survive closing the tab.)
+- Student-entered selections, courses and grades are kept only in the open browser tab (sessionStorage): they survive a reload and are gone when the tab is closed. A “Clear data” button in the header removes them at once. Nothing is uploaded; there is no backend database. (Decided 17 Dec 2026, replacing on-device storage, because not every student wants their CGPA left on a shared or borrowed device. Data an older build saved on the device is moved into the tab once and deleted from the device.)
+- To keep a copy, students save a report as a PDF (“Save report (PDF)”), which uses the browser’s print dialog: plan, CGPA, courses and grades, next-semester plan and what’s left.
 - One course record is kept across plans, so a student who changes major keeps every course: matching courses count toward the new major and the rest are listed as other courses.
 - Use official IUB sources for schools, programs, course codes and credits, and degree requirements. Keep older and newer curricula available by effective term so the required courses, elective groups, and credit totals reflect the version that applies to each student. Apply documented course substitutions where IUB confirms they apply. A program’s minor requirement stays outstanding until the student meets it.
 - Use the B.Sc. in Computer Science (CSC), Autumn 2021 intake, as the first curriculum to verify. The complete degree requirements and any later changes for this intake still need confirmation from an official CSC course plan. Show when a curriculum is unverified or unavailable so the student can tell when a remaining-credit total cannot be calculated.
@@ -51,4 +52,4 @@ Turn IUB’s published curriculum and the student’s own completed-course selec
 
 - Base progress on the student’s applicable IUB curriculum and the courses they mark as complete.
 - Make the credit total and remaining requirements easy to find while the student checks off courses.
-- Keep the course-planning workflow complete on both phones and PCs, with student input kept on the student’s own device.
+- Keep the course-planning workflow complete on both phones and PCs, with student input kept only in the open browser tab.

@@ -332,7 +332,7 @@ function Records({ degree, minorCurriculum, minor, recordsRef }) {
   );
 }
 
-export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa }) {
+export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa, printReport }) {
   const [view, setView] = useState(() => (checked.length && degree.groups.length ? 'left' : 'degree'));
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -402,6 +402,7 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
         <span className="summary-links">
           <a href="#/cgpa">{cgpa.cgpa !== null ? `CGPA ${formatGpa(cgpa.cgpa)}` : 'Add grades for your CGPA'}</a>
           <button type="button" className="text-button" onClick={openRecords}>How these numbers work</button>
+          <button type="button" className="text-button" onClick={printReport}>Save report (PDF)</button>
         </span>
       </p>
       <p className="visually-hidden" aria-live="polite">

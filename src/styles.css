@@ -469,3 +469,61 @@ main:focus { outline: none; }
 .manual-copy textarea { width: 100%; padding: 8px; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit; font-size: .84rem; color: var(--ink); background: var(--paper); resize: vertical; }
 .manual-copy .text-button { justify-self: start; }
 .route-warn { padding: 6px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font-size: .82rem; line-height: 1.4; }
+
+/* ---- Clear data (header) ------------------------------------------------ */
+.clear-slot { display: inline-flex; align-items: center; margin-left: 14px; }
+.clear-button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 11px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: .86rem; font-weight: 620; white-space: nowrap; }
+.clear-button:hover { border-color: var(--warn); color: var(--warn); background: var(--warn-soft); }
+.cleared-note { color: var(--accent); font-size: .86rem; font-weight: 640; white-space: nowrap; }
+@media (max-width: 800px) {
+  .clear-slot { margin-left: auto; }
+}
+@media (max-width: 420px) {
+  .header-layout { gap: 8px; }
+  .brand { font-size: 1.14rem; }
+  .site-nav { gap: 0; margin-left: 2px; }
+  .site-nav-link { padding: 6px 8px; }
+  .clear-slot { margin-left: auto; }
+  .clear-button { width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .clear-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ---- Printable report (Save as PDF) -------------------------------------- */
+.report-button { align-self: flex-start; margin-bottom: 10px; }
+.print-report { display: none; }
+
+@media print {
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  html, body { background: #fff !important; }
+  .skip-link, .site-header, #main, .site-footer, dialog { display: none !important; }
+  .print-report { display: block; color: #111; font-size: 9.5pt; line-height: 1.4; }
+  .print-report h1 { font-size: 17pt; font-weight: 700; letter-spacing: -.02em; }
+  .print-report h2 { display: flex; align-items: baseline; gap: 8pt; margin: 14pt 0 5pt; font-size: 11.5pt; font-weight: 700; break-after: avoid; }
+  .print-report h2 span, .report-left h3 span { color: #555; font-size: 8.5pt; font-weight: 500; }
+  .report-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12pt; padding-bottom: 6pt; border-bottom: 1.5pt solid #285642; }
+  .report-brand { font-size: 10pt; font-weight: 740; letter-spacing: -.03em; }
+  .report-brand span { color: #285642; }
+  .report-date { color: #444; font-size: 8.5pt; }
+  .report-disclaimer { margin-top: 5pt; color: #555; font-size: 8pt; }
+  .report-plan { margin-top: 8pt; font-size: 10pt; }
+  .report-stats { display: flex; margin-top: 10pt; border: .75pt solid #bbb; border-radius: 4pt; }
+  .report-stats > div { display: flex; flex: 1; flex-direction: column; padding: 6pt 9pt; }
+  .report-stats > div + div { border-left: .75pt solid #bbb; }
+  .report-stats span { color: #444; font-size: 7.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .report-stats strong { font-size: 16pt; font-weight: 720; font-variant-numeric: tabular-nums; }
+  .report-stats .report-word { padding-top: 4pt; font-size: 10.5pt; }
+  .report-stats small { color: #555; font-size: 7.5pt; }
+  .report-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+  .report-table th, .report-table td { padding: 2.5pt 5pt; border-bottom: .5pt solid #ccc; text-align: left; vertical-align: top; }
+  .report-table thead th { border-bottom: .75pt solid #555; color: #444; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .04em; }
+  .report-table tr { break-inside: avoid; }
+  .report-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .report-table .code { white-space: nowrap; font-weight: 650; }
+  .report-table tfoot td { border-bottom: 0; border-top: .75pt solid #555; color: #333; font-weight: 600; }
+  .report-line { margin-top: 5pt; }
+  .report-left { margin-top: 6pt; break-inside: avoid-page; }
+  .report-left h3 { font-size: 10pt; font-weight: 700; }
+  .report-left ul { margin: 3pt 0 0; padding-left: 13pt; }
+  .report-left li { margin-top: 2pt; }
+  .report-foot { margin-top: 16pt; padding-top: 6pt; border-top: .5pt solid #bbb; color: #555; font-size: 7.5pt; }
+}

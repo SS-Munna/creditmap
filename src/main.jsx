@@ -6,15 +6,19 @@ import { semesters, getDegree, getMinor, describeDegree } from './resolve.js';
 import { makeIdentify, planProgress, leftToDo } from './progress.js';
 import { summarize, formatGpa, isUnfinished } from './cgpa.js';
 import {
-  storageKeys, emptyPlan, readSavedPlan, readPlanOpen, readMyCourses, readPlanned, readNumber, readRouteOptions, writeLocal, removeLocal,
+  storageKeys, emptyPlan, readSavedPlan, readPlanOpen, readMyCourses, readPlanned, readNumber, readRouteOptions, writeStored, removeStored, moveDeviceData,
 } from './storage.js';
 import PlannerResults from './PlannerResults.jsx';
 import CgpaPage from './CgpaPage.jsx';
+import Report, { reportFileName } from './Report.jsx';
 import './styles.css';
 
 const yearNow = new Date().getFullYear();
 const years = Array.from({ length: yearNow - 1992 }, (_, index) => yearNow - index);
 const sourceUrl = 'https://iub.ac.bd/about/iub-at-a-glance';
+
+// Data an older build left on the device moves into this tab before anything is read.
+moveDeviceData();
 
 const pageFromHash = () => (globalThis.location?.hash.startsWith('#/cgpa') ? 'cgpa' : 'planner');
 
@@ -26,6 +30,7 @@ function App() {
   const [iras, setIras] = useState(() => readNumber(storageKeys.iras));
   const [target, setTarget] = useState(() => readNumber(storageKeys.target));
   const [routeOptions, setRouteOptions] = useState(readRouteOptions);
+  const [justCleared, setJustCleared] = useState(false);
   const [submitted, setSubmitted] = useState(readPlanOpen);
   const [editing, setEditing] = useState(() => !readPlanOpen());
   const resultsRef = useRef(null);
@@ -65,8 +70,8 @@ function App() {
 
   // What's left in the selected plan, offered on the CGPA page for next semester, and
   // the degree credits left (for a target by graduation).
-  const { leftOptions, creditsToGraduate } = useMemo(() => {
-    if (!ready) return { leftOptions: [], creditsToGraduate: null };
+  const { leftOptions, creditsToGraduate, sections } = useMemo(() => {
+    if (!ready) return { leftOptions: [], creditsToGraduate: null, sections: null };
     const progress = planProgress(degree, minorCurriculum, checked);
     const [degreeSection, minorSection] = progress.sections;
     return {
@@ -75,6 +80,7 @@ function App() {
         ...(minor ? leftToDo(minorSection).items.map((item) => ({ ...item, section: 'Minor' })) : []),
       ],
       creditsToGraduate: degreeSection.hasTarget ? degreeSection.remaining.min : null,
+      sections: progress.sections,
     };
   }, [ready, degree, minorCurriculum, checked, minor]);
 
@@ -82,13 +88,13 @@ function App() {
     key, grade: entry.grade, credits: entry.credits ?? courseIndex.get(identify(key))?.credits ?? 3,
   }))), [myCourses, courseIndex, identify]);
 
-  useEffect(() => writeLocal(storageKeys.plan, plan), [plan]);
-  useEffect(() => writeLocal(storageKeys.courses, myCourses), [myCourses]);
-  useEffect(() => writeLocal(storageKeys.planned, planned), [planned]);
-  useEffect(() => writeLocal(storageKeys.planOpen, submitted), [submitted]);
-  useEffect(() => writeLocal(storageKeys.iras, iras), [iras]);
-  useEffect(() => writeLocal(storageKeys.target, target), [target]);
-  useEffect(() => writeLocal(storageKeys.routeOptions, routeOptions), [routeOptions]);
+  useEffect(() => writeStored(storageKeys.plan, plan), [plan]);
+  useEffect(() => writeStored(storageKeys.courses, myCourses), [myCourses]);
+  useEffect(() => writeStored(storageKeys.planned, planned), [planned]);
+  useEffect(() => writeStored(storageKeys.planOpen, submitted), [submitted]);
+  useEffect(() => writeStored(storageKeys.iras, iras), [iras]);
+  useEffect(() => writeStored(storageKeys.target, target), [target]);
+  useEffect(() => writeStored(storageKeys.routeOptions, routeOptions), [routeOptions]);
 
   useEffect(() => {
     const onHash = () => setPage(pageFromHash());
@@ -151,8 +157,8 @@ function App() {
   }
 
   function clearEverything() {
-    if (!window.confirm('Remove every course, grade and plan saved on this device?')) return;
-    removeLocal(Object.values(storageKeys));
+    if (!window.confirm('Clear your plan, courses and grades? This can’t be undone.')) return;
+    removeStored(Object.values(storageKeys));
     setPlan({ ...emptyPlan });
     setSubmitted(false);
     setEditing(true);
@@ -161,12 +167,26 @@ function App() {
     setIras('');
     setTarget('');
     setRouteOptions({ skip: [], maxCredits: null });
+    setJustCleared(true);
+    setTimeout(() => setJustCleared(false), 2500);
+  }
+
+  // The browser's print dialog saves the report as a PDF ("Save as PDF"); the page
+  // title becomes the suggested file name.
+  function printReport() {
+    const title = document.title;
+    document.title = reportFileName();
+    const restore = () => { document.title = title; };
+    addEventListener('afterprint', restore, { once: true });
+    window.print();
   }
 
   function skipToMain(event) {
     event.preventDefault();
     mainRef.current?.focus();
   }
+
+  const hasData = Object.keys(myCourses).length > 0 || Object.keys(planned).length > 0 || submitted || Boolean(plan.school) || Boolean(iras) || Boolean(target);
 
   const navItem = (id, href, label) => (
     <a href={href} className="site-nav-link" aria-current={page === id ? 'page' : undefined}>{label}</a>
@@ -183,6 +203,13 @@ function App() {
             {navItem('cgpa', '#/cgpa', <>CGPA{cgpa.cgpa !== null && <span className="nav-badge">{formatGpa(cgpa.cgpa)}</span>}</>)}
           </nav>
           <a className="header-source" href={sourceUrl} target="_blank" rel="noreferrer">IUB <span aria-hidden="true">↗</span></a>
+          <span className="clear-slot" role="status">
+            {justCleared ? <span className="cleared-note">Cleared ✓</span>
+              : hasData && <button type="button" className="clear-button" onClick={clearEverything} aria-label="Clear data" title="Clear data now. It is also cleared when you close this tab.">
+                <svg className="clear-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+                <span className="clear-label">Clear data</span>
+              </button>}
+          </span>
         </div>
       </header>
 
@@ -205,6 +232,7 @@ function App() {
             setRouteOptions={setRouteOptions}
             planLabel={ready ? `${program.shortName} · ${plan.semester} ${plan.year}` : ''}
             clearEverything={clearEverything}
+            printReport={printReport}
           />
         ) : <>
           <div className={ready ? 'intro intro-compact' : 'intro'}>
@@ -290,6 +318,7 @@ function App() {
                 toggleCourse={toggleCourse}
                 removeCourse={removeCourse}
                 cgpa={cgpa}
+                printReport={printReport}
               /> : (
                 <div className="results-empty">
                   <h2 id="results-title">{submitted ? 'Finish your plan' : 'How it works'}</h2>
@@ -307,9 +336,22 @@ function App() {
         </>}
       </main>
       <footer className="container site-footer">
-        <p>CreditMap is an independent planner for IUB students. Your courses and grades are saved only in this browser on this device.</p>
+        <p>CreditMap is an independent planner for IUB students. Your courses and grades stay in this browser tab and are cleared when you close it. Nothing is uploaded.</p>
         <a href={sourceUrl} target="_blank" rel="noreferrer">Official IUB sources</a>
       </footer>
+      {hasData && <Report
+        program={ready ? program : null}
+        term={`${plan.semester} ${plan.year}`}
+        edition={ready ? describeDegree(program, plan.year, plan.semester, degree) : ''}
+        minor={ready ? minor : null}
+        sections={sections}
+        myCourses={myCourses}
+        planned={planned}
+        courseIndex={courseIndex}
+        identify={identify}
+        target={target}
+        iras={iras}
+      />}
     </>
   );
 }

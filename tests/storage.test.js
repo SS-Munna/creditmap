@@ -1,7 +1,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  readSavedPlan, readSavedChecks, readMyCourses, readPlanned, readPlanOpen, writeSession, writeLocal, removeLocal, emptyPlan, storageKeys,
+  readSavedPlan, readSavedChecks, readMyCourses, readPlanned, readPlanOpen, writeStored, removeStored, moveDeviceData, readRouteOptions, emptyPlan, storageKeys,
 } from '../src/storage.js';
 
 function memoryStorage(initial = {}) {
@@ -32,15 +32,35 @@ test('an empty browser gives an empty plan and no courses', () => {
   assert.equal(readPlanOpen(), false);
 });
 
-test('a saved plan keeps only string fields, preferring the device copy', () => {
+test('a saved plan keeps only string fields', () => {
   globalThis.sessionStorage = memoryStorage({
-    [storageKeys.plan]: JSON.stringify({ school: 'sbe', major: 'mis' }),
-  });
-  assert.deepEqual(readSavedPlan(), { ...emptyPlan, school: 'sbe', major: 'mis' });
-  globalThis.localStorage = memoryStorage({
     [storageKeys.plan]: JSON.stringify({ school: 'sets', major: 'csc', otherMinor: null, year: 2021, extra: 'x' }),
   });
   assert.deepEqual(readSavedPlan(), { ...emptyPlan, school: 'sets', major: 'csc' });
+});
+
+test('data is kept for the tab only: nothing is read from or written to the device', () => {
+  globalThis.localStorage = memoryStorage({ [storageKeys.plan]: JSON.stringify({ school: 'sbe' }) });
+  assert.deepEqual(readSavedPlan(), emptyPlan);
+  writeStored(storageKeys.courses, { ENG101: { code: 'ENG 101' } });
+  assert.equal(globalThis.localStorage.getItem(storageKeys.courses), null);
+  assert.deepEqual(Object.keys(readMyCourses()), ['ENG101']);
+});
+
+test('moveDeviceData: an older device copy moves into the tab once and leaves the device', () => {
+  globalThis.localStorage = memoryStorage({
+    [storageKeys.courses]: JSON.stringify({ PHY101: { code: 'PHY 101', grade: 'F' } }),
+    [storageKeys.plan]: JSON.stringify({ school: 'sets' }),
+    'unrelated:key': 'kept',
+  });
+  globalThis.sessionStorage = memoryStorage({ [storageKeys.plan]: JSON.stringify({ school: 'sbe' }) });
+  moveDeviceData();
+  assert.deepEqual(readMyCourses(), { PHY101: { code: 'PHY 101', grade: 'F' } });
+  // The tab's own copy wins over the device copy.
+  assert.equal(readSavedPlan().school, 'sbe');
+  assert.equal(globalThis.localStorage.getItem(storageKeys.courses), null);
+  assert.equal(globalThis.localStorage.getItem(storageKeys.plan), null);
+  assert.equal(globalThis.localStorage.getItem('unrelated:key'), 'kept');
 });
 
 test('malformed plan values fall back to an empty plan', () => {
@@ -69,13 +89,13 @@ test('old per-plan ticks move into one course record, across majors', () => {
     }),
   });
   assert.deepEqual(Object.keys(readMyCourses()).sort(), ['CSE203', 'ENG101', 'MIS442']);
-  // Once the device record exists, the old ticks are not merged again.
-  globalThis.localStorage = memoryStorage({ [storageKeys.courses]: '{}' });
+  // Once the course record exists, the old ticks are not merged again.
+  globalThis.sessionStorage.setItem(storageKeys.courses, '{}');
   assert.deepEqual(readMyCourses(), {});
 });
 
 test('saved courses keep valid fields only', () => {
-  globalThis.localStorage = memoryStorage({
+  globalThis.sessionStorage = memoryStorage({
     [storageKeys.courses]: JSON.stringify({
       ENG101: { code: 'ENG 101', title: 'English Listening and Speaking Skills', credits: 3, grade: 'A-' },
       CSE203: { code: 'CSE 203', credits: 99, grade: 'Z+' },
@@ -97,25 +117,26 @@ test('blocked storage does not throw', () => {
   assert.deepEqual(readSavedPlan(), emptyPlan);
   assert.deepEqual(readSavedChecks(), {});
   assert.deepEqual(readMyCourses(), {});
-  assert.doesNotThrow(() => writeSession(storageKeys.plan, emptyPlan));
-  assert.doesNotThrow(() => writeLocal(storageKeys.courses, {}));
-  assert.doesNotThrow(() => removeLocal(Object.values(storageKeys)));
+  assert.doesNotThrow(() => writeStored(storageKeys.courses, {}));
+  assert.doesNotThrow(() => removeStored(Object.values(storageKeys)));
+  assert.doesNotThrow(() => moveDeviceData());
 });
 
 test('clearing removes every saved key', () => {
-  writeLocal(storageKeys.courses, { ENG101: { code: 'ENG 101', grade: 'A' } });
-  writeLocal(storageKeys.plan, { school: 'sets' });
-  removeLocal(Object.values(storageKeys));
+  writeStored(storageKeys.courses, { ENG101: { code: 'ENG 101', grade: 'A' } });
+  writeStored(storageKeys.plan, { school: 'sets' });
+  globalThis.localStorage.setItem(storageKeys.iras, '"3.40"');
+  removeStored(Object.values(storageKeys));
+  assert.equal(globalThis.localStorage.getItem(storageKeys.iras), null);
   assert.deepEqual(readMyCourses(), {});
   assert.deepEqual(readSavedPlan(), emptyPlan);
 });
 
 test('readRouteOptions: keeps valid skipped courses and a sensible credit limit', async () => {
-  const { readRouteOptions, storageKeys } = await import('../src/storage.js');
-  globalThis.localStorage.setItem(storageKeys.routeOptions, JSON.stringify({ skip: ['PHY 101', 'PHY101', 7, 'mat104'], maxCredits: 15 }));
+  globalThis.sessionStorage.setItem(storageKeys.routeOptions, JSON.stringify({ skip: ['PHY 101', 'PHY101', 7, 'mat104'], maxCredits: 15 }));
   assert.deepEqual(readRouteOptions(), { skip: ['PHY101', 'MAT104'], maxCredits: 15 });
-  globalThis.localStorage.setItem(storageKeys.routeOptions, JSON.stringify({ skip: 'x', maxCredits: 500 }));
+  globalThis.sessionStorage.setItem(storageKeys.routeOptions, JSON.stringify({ skip: 'x', maxCredits: 500 }));
   assert.deepEqual(readRouteOptions(), { skip: [], maxCredits: null });
-  globalThis.localStorage.setItem(storageKeys.routeOptions, '{broken');
+  globalThis.sessionStorage.setItem(storageKeys.routeOptions, '{broken');
   assert.deepEqual(readRouteOptions(), { skip: [], maxCredits: null });
 });

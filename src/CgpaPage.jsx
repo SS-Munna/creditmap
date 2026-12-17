@@ -185,7 +185,7 @@ function RetakeDialog({ dialogRef, options, skip, maxCredits, onChange }) {
 
 export default function CgpaPage({
   myCourses, setMyCourses, planned, setPlanned, iras, setIras, target, setTarget, courseIndex, identify, leftOptions, planLabel, clearEverything,
-  creditsToGraduate, routeOptions, setRouteOptions,
+  creditsToGraduate, routeOptions, setRouteOptions, printReport,
 }) {
   const [filter, setFilter] = useState('all');
   const [pick, setPick] = useState('');
@@ -346,6 +346,7 @@ export default function CgpaPage({
           </p>
         </div>
         <div className="hero-side">
+          {rows.length > 0 && <button type="button" className="button-secondary report-button" onClick={printReport}>Save report (PDF)</button>}
           <label className="cgpa-stat-label" htmlFor="iras">Check against iRAS</label>
           <input id="iras" className="iras-input" inputMode="decimal" placeholder="e.g. 3.42" value={iras} maxLength={4}
             onChange={(event) => setIras(event.target.value.replace(/[^0-9.]/g, ''))}/>
@@ -534,8 +535,8 @@ export default function CgpaPage({
       </section>
 
       <p className="privacy-line">
-        Saved only in this browser on this device. Nothing is uploaded.
-        <button type="button" className="text-button quiet" onClick={clearEverything}>Clear everything</button>
+        Kept only in this browser tab: closing it clears everything. Nothing is uploaded.
+        <button type="button" className="text-button quiet" onClick={clearEverything}>Clear now</button>
       </p>
     </div>
   );
