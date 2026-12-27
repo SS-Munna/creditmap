@@ -74,10 +74,12 @@ Forest green (#285642) marks actions, links, checkboxes, focus, progress and fin
 - **What’s left**: required courses first with a green “N courses · X cr” badge, then choices with a grey “Pick X more cr” badge and options on demand. “Older catalog” and “Check with advisor” are chips, not sentences. The section head says “X cr listed below + about Y cr not listed”.
 - **Grade pills**: every grade is a row of tappable pills (A … F) plus an “Other” menu for W, I, P, S, U and Y. Tapping the chosen pill clears it. F turns amber.
 - **CGPA ring**: the CGPA as an arc out of 4.00; on Reach a target, a lighter arc shows the CGPA after next semester and a tick marks the target. Numbers ease to new values.
-- **Impact hints**: “Retake to A: +0.15” chips on low grades; “+0.04 on your CGPA” under each planned course; “A adds +0.15” in the retake window.
-- **Target bar**: “I want a CGPA of [3.40]”, a 2.00–4.00 slider, quick picks (3.00, 3.25, 3.50, 3.75) and next semester / by graduation.
-- **Route cards**: Fewest courses, Balanced, Easiest grades (outlined). Each lists courses with the grade needed as a green pill, retakes tagged in amber, CGPA after, and “Use this route”. A heavy-load note appears above 18 credits.
-- **Retake window**: a modal with checkboxes for courses the student will retake, each with what an A would add, and an optional credit limit.
+- **Impact hints**: “Retake to A: +0.15” chips on low grades; “+0.04 on your CGPA” under each planned course; “A adds +0.15” on each course a student could retake.
+- **Target bar**: “I want a CGPA of [3.40]”, a 2.00–4.00 slider, quick picks (3.00, 3.25, 3.50, 3.75).
+- **Path choice**: three buttons under the target, each a title and one plain line: Choose my path (the default), Suggest a path, By graduation.
+- **Choose my path**: a tick list of courses a retake could raise, biggest gain first (eight, then “Show all”), and new courses for next semester. Beside it, the answer updates with every tick: a verdict pill (“Enough ✓ No more courses needed”, “Not enough yet”, “You’re there ✓”), one headline, then either the grade to get in each course, or a bar from today’s CGPA to the target with “Retake at least 2 more” and one-tap buttons for the courses that help most. “Save as my plan” fills the saved plan below and the PDF. On narrow screens a green bar at the bottom of the list keeps the verdict in view and jumps to the grades.
+- **Route cards** (Suggest a path): Fewest courses, Balanced, Easiest grades (outlined). Each lists courses with the grade needed as a green pill, retakes tagged in amber, CGPA after, and “Use this route”. A heavy-load note appears above 18 credits.
+- **Set limits** (Suggest a path): a modal with checkboxes for courses the student is willing to retake, each with what an A would add, and an optional credit limit.
 - **Clear data** and **Save PDF** as described in PRODUCT.md; the PDF uses print-only report styles.
 
 ## Report (PDF)

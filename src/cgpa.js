@@ -116,11 +116,13 @@ const tolerance = 1e-9;
 const letters = gradeScale.filter(([, value]) => value >= 1).map(([grade, value]) => ({ grade, value })).reverse();
 
 // The lowest passing letter a course may be given: any pass for a new course, and
-// something better than the old grade for a retake. -1 when no letter improves it.
+// something better than the old grade for a retake. A retaken A has to be an A again,
+// because only the latest grade counts.
 function floorLevel(retakeOf) {
   const old = gradePoint(retakeOf);
   if (old === null) return 0;
-  return letters.findIndex(({ value }) => value > old + tolerance);
+  const better = letters.findIndex(({ value }) => value > old + tolerance);
+  return better < 0 ? letters.length - 1 : better;
 }
 
 // Grades for the courses in a route that bring in at least `neededQuality` quality
@@ -128,7 +130,6 @@ function floorLevel(retakeOf) {
 // taking: [{ key, credits, retakeOf? }] with credits > 0. Returns { key: grade } or null.
 export function assignGrades(taking, neededQuality) {
   const floors = taking.map(({ retakeOf }) => floorLevel(retakeOf));
-  if (floors.some((floor) => floor < 0)) return null;
   const quality = (levels) => levels.reduce((sum, level, index) => sum + letters[level].value * taking[index].credits, 0);
   const enough = (levels) => quality(levels) + tolerance >= neededQuality;
   let levels = null;
@@ -234,6 +235,50 @@ export function findRoutes({ current, planned, target, allowed, maxCredits = nul
     : picked.length === 2 ? ['Fewest courses', 'Easiest grades']
     : ['Fewest courses', 'Balanced', 'Easiest grades'];
   return { routes: picked.map((route, index) => ({ ...route, label: labels[index] })), best };
+}
+
+// "Choose my path": the student picks the retakes, and this says which grade each course
+// needs, or how much more is needed when the picks can't reach the target.
+//   planned: courses already planned [{ key, credits }] (a key in current is a retake)
+//   picked: keys of finished courses the student wants to retake
+// Returns { status, now, route, best, rest, more, newCredits }:
+//   status       'enough' (route has the grades), 'short', or with nothing chosen 'met' or 'empty'
+//   best         the CGPA with straight A's in the chosen courses
+//   rest         courses not chosen yet, the most helpful first
+//   more         how many of `rest` it takes to reach the target (every course at A is 4.00,
+//                so this is null only when nothing has a letter grade yet)
+//   newCredits   new credits at A that would do it instead, or null for a 4.00
+export function pathFor({ current, planned = [], picked = [], target }) {
+  const gradeOf = new Map(current.map(({ key, grade }) => [key, grade]));
+  const plannedKeys = new Set(planned.map(({ key }) => key));
+  const chosen = new Set(picked);
+  const gain = ({ credits, retakeOf }) => (4 - gradePoint(retakeOf)) * credits;
+  const options = retakeOptions(current, plannedKeys).map(({ key, credits, grade }) => ({ key, credits, retakeOf: grade }));
+  const taking = [
+    ...planned.filter(({ credits }) => credits > 0).map(({ key, credits }) => ({ key, credits, retakeOf: gradeOf.get(key) })),
+    ...options.filter(({ key }) => chosen.has(key)),
+  ];
+  const rest = options.filter(({ key }) => !chosen.has(key)).sort((a, b) => gain(b) - gain(a));
+  const now = summarize(current).cgpa;
+  const route = taking.length ? routeFor(current, taking, target) : null;
+  if (route?.reachable) return { status: 'enough', now, route, best: route.best, rest };
+  if (!route && now !== null && now + tolerance >= target) return { status: 'met', now, route: null, best: now, rest };
+
+  // With straight A's, each retake adds its gain and no credits, so taking the biggest
+  // gains first finds the smallest number of extra retakes.
+  const straightA = (list) => summarize(combine(current, list.map((course) => ({ ...course, grade: 'A' }))));
+  const ceiling = straightA(taking);
+  const count = rest.findIndex((_, index) => straightA([...taking, ...rest.slice(0, index + 1)]).cgpa + tolerance >= target);
+  const missing = target * ceiling.gpaCredits - ceiling.quality;
+  return {
+    status: route ? 'short' : 'empty',
+    now,
+    route,
+    best: ceiling.cgpa,
+    rest,
+    more: count < 0 ? null : count + 1,
+    newCredits: target < 4 ? Math.max(0, Math.ceil(missing / (4 - target) - tolerance)) : null,
+  };
 }
 
 // The average needed over the credits left to graduate (no retakes).

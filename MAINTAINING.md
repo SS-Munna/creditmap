@@ -27,11 +27,12 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 | `src/storage.js` | Reads and validates saved data (sessionStorage, so it ends with the tab; `moveDeviceData` moves anything an older build left in localStorage into the tab and deletes it) |
 | `src/PixelBuddy.jsx` | The animated logo sprite; `cheer()` triggers its thumbs-up |
 | `src/Report.jsx` | The printable report; hidden on screen, shown by the print styles for “Save report (PDF)” |
-| `src/cgpa.js` | Pure CGPA rules: grade points, retakes, standing, and target routes (`findRoutes`: which retakes and grades reach a target) |
+| `src/cgpa.js` | Pure CGPA rules: grade points, retakes, standing, and target paths (`pathFor`: the grades needed in the courses a student picked, or how much more is needed; `findRoutes`: suggested retakes and grades that reach a target) |
 | `src/main.jsx` | Mounts the app in the page and moves old device data into the tab first |
-| `src/App.jsx` | App shell: Planner/CGPA navigation (`#/` and `#/cgpa`), the plan form, the shared course record. `initialView` opens the results on a given tab (used by the render test) |
+| `src/App.jsx` | App shell: Planner/CGPA navigation (`#/` and `#/cgpa`), the plan form, the shared course record. `initialView` opens the results on a given tab, or the CGPA page on a given path (used by the render test) |
 | `src/PlannerResults.jsx` | Checklist, What’s left, other courses, sources |
-| `src/CgpaPage.jsx` | CGPA calculator and next-semester planner |
+| `src/CgpaPage.jsx` | CGPA calculator, suggested routes and next-semester planner |
+| `src/ChoosePath.jsx` | “Choose my path”: the retake list and the answer beside it |
 | `src/*-curricula.js` | Hand-checked curriculum data, transcribed from IUB sources |
 | `src/data/iub/` | Generated snapshot of IUB’s published program data. Never edit by hand |
 | `src/import/` | Turns the snapshot into checklists: edition dates (`editions.js`), rule reading (`rules.js`), records (`build.js`), program map (`programs.js`) |

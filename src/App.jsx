@@ -5,7 +5,7 @@ import { semesters, getDegree, getMinor, describeDegree } from './resolve.js';
 import { makeIdentify, planProgress, leftToDo } from './progress.js';
 import { summarize, formatGpa, isUnfinished } from './cgpa.js';
 import {
-  storageKeys, emptyPlan, readSavedPlan, readPlanOpen, readMyCourses, readPlanned, readNumber, readRouteOptions, writeStored, removeStored,
+  storageKeys, emptyPlan, readSavedPlan, readPlanOpen, readMyCourses, readPlanned, readNumber, readRouteOptions, emptyRouteOptions, writeStored, removeStored,
 } from './storage.js';
 import PlannerResults from './PlannerResults.jsx';
 import CgpaPage from './CgpaPage.jsx';
@@ -164,7 +164,7 @@ export default function App({ initialView }) {
     setPlanned({});
     setIras('');
     setTarget('');
-    setRouteOptions({ skip: [], maxCredits: null });
+    setRouteOptions({ ...emptyRouteOptions });
     setJustCleared(true);
     setTimeout(() => setJustCleared(false), 2500);
   }
@@ -234,6 +234,7 @@ export default function App({ initialView }) {
             planLabel={ready ? `${program.shortName} · ${plan.semester} ${plan.year}` : ''}
             clearEverything={clearEverything}
             printReport={printReport}
+            initialPath={initialView}
           />
         ) : <>
           {!ready && <div className="intro">

@@ -100,14 +100,14 @@ function sampleData(records) {
   return { courses, planned };
 }
 
-function storageFor({ school = '', program, intake = {}, minor, otherMinor = '', courses = {}, planned = {}, extras = true }) {
+function storageFor({ school = '', program, intake = {}, minor, otherMinor = '', courses = {}, planned = {}, picked = [], target = '3.50', extras = true }) {
   const plan = { school, major: program?.id ?? '', minor: minor ?? '', otherMinor, semester: intake.semester ?? '', year: intake.year ?? '' };
   const values = {
     [storageKeys.plan]: plan,
     [storageKeys.planOpen]: Boolean(program),
     [storageKeys.courses]: courses,
     [storageKeys.planned]: planned,
-    ...(extras ? { [storageKeys.target]: '3.50', [storageKeys.iras]: '3.10' } : {}),
+    ...(extras ? { [storageKeys.target]: target, [storageKeys.iras]: '3.10', [storageKeys.routeOptions]: { picked, skip: [], maxCredits: null } } : {}),
   };
   return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
 }
@@ -145,6 +145,15 @@ function check(problems) {
   assert.equal(problems.length, 0, `\n${problems.slice(0, 12).join('\n\n')}${problems.length > 12 ? `\n\n…and ${problems.length - 12} more` : ''}`);
 }
 
+test('the report names a planned retake that was typed in by code only', () => {
+  const school = schools.find(({ programs }) => programs.some(({ id }) => id === 'csc'));
+  const storage = storageFor({
+    school: school.id, program: school.programs.find(({ id }) => id === 'csc'), intake: { semester: 'Autumn', year: '2021' },
+    courses: { CSC204: { code: 'CSC 204', credits: 3, grade: 'D+' } }, planned: { CSC204: { code: 'CSC 204', credits: 3, grade: 'A', auto: true } },
+  });
+  check(render('retake typed by code', { hash: '#/cgpa', storage, expect: [/<td>Digital Logic Design<span class="rp-retake">/] }).problems);
+});
+
 test('the welcome page and a CGPA page without a plan render cleanly', () => {
   const problems = [];
   problems.push(...render('welcome, nothing saved', { expect: [/Show my checklist/] }).problems);
@@ -171,6 +180,21 @@ for (const school of schools) {
         problems.push(...render(`${where}, Degree tab`, { storage: sample, initialView: 'degree', expect: checklist }).problems);
         problems.push(...render(`${where}, Sources tab`, { storage: sample, initialView: 'records', expect: [...checklist, /Sources and missing records/] }).problems);
         problems.push(...render(`${where}, CGPA page`, { hash: '#/cgpa', storage: sample, expect: cgpaPage }).problems);
+
+        // Each way to a target: a few picks, picks that reach it, suggested paths, by graduation.
+        const data = sampleData([degree]);
+        const low = Object.keys(data.courses).filter((key) => ['C', 'D', 'F'].includes(data.courses[key].grade));
+        const ways = [
+          ['one retake picked', 'choose', { picked: low.slice(0, 1), target: '3.95' }, low.length > 3 ? /Not enough yet|Pick your courses/ : /What you need/],
+          ['every low grade picked', 'choose', { picked: low, target: '3.00' }, /Get these grades to reach 3\.00|You’re already at|What you need/],
+          ['suggested paths', 'suggest', {}, /Ways to reach 3\.50/],
+          ['by graduation', 'graduation', {}, /graduation-panel/],
+        ];
+        for (const [name, initialView, options, shows] of ways) {
+          problems.push(...render(`${where}, CGPA page, ${name}`, {
+            hash: '#/cgpa', storage: storageFor({ ...base, intake, ...data, ...options }), initialView, expect: [...cgpaPage, shows],
+          }).problems);
+        }
       }
 
       for (const { degree, minor, record, ...intake } of minors) {

@@ -132,11 +132,11 @@ test('clearing removes every saved key', () => {
   assert.deepEqual(readSavedPlan(), emptyPlan);
 });
 
-test('readRouteOptions: keeps valid skipped courses and a sensible credit limit', async () => {
-  globalThis.sessionStorage.setItem(storageKeys.routeOptions, JSON.stringify({ skip: ['PHY 101', 'PHY101', 7, 'mat104'], maxCredits: 15 }));
-  assert.deepEqual(readRouteOptions(), { skip: ['PHY101', 'MAT104'], maxCredits: 15 });
+test('readRouteOptions: keeps valid picked and skipped courses and a sensible credit limit', async () => {
+  globalThis.sessionStorage.setItem(storageKeys.routeOptions, JSON.stringify({ picked: ['cse 101', null, 'CSE101'], skip: ['PHY 101', 'PHY101', 7, 'mat104'], maxCredits: 15 }));
+  assert.deepEqual(readRouteOptions(), { picked: ['CSE101'], skip: ['PHY101', 'MAT104'], maxCredits: 15 });
   globalThis.sessionStorage.setItem(storageKeys.routeOptions, JSON.stringify({ skip: 'x', maxCredits: 500 }));
-  assert.deepEqual(readRouteOptions(), { skip: [], maxCredits: null });
+  assert.deepEqual(readRouteOptions(), { picked: [], skip: [], maxCredits: null });
   globalThis.sessionStorage.setItem(storageKeys.routeOptions, '{broken');
-  assert.deepEqual(readRouteOptions(), { skip: [], maxCredits: null });
+  assert.deepEqual(readRouteOptions(), { picked: [], skip: [], maxCredits: null });
 });

@@ -131,11 +131,14 @@ export function readNumber(key) {
   return typeof value === 'string' ? value.slice(0, 6) : '';
 }
 
-// Target-route settings: courses the student won't retake, and an optional credit limit.
+// Target settings: courses the student picked to retake (Choose my path), courses the
+// suggested routes must not use, and an optional credit limit.
+export const emptyRouteOptions = { picked: [], skip: [], maxCredits: null };
+
 export function readRouteOptions() {
   const saved = readStored(storageKeys.routeOptions);
-  if (!isRecord(saved)) return { skip: [], maxCredits: null };
-  const skip = Array.isArray(saved.skip) ? [...new Set(saved.skip.filter((key) => typeof key === 'string').map(courseKey))] : [];
+  if (!isRecord(saved)) return { ...emptyRouteOptions };
+  const keys = (list) => (Array.isArray(list) ? [...new Set(list.filter((key) => typeof key === 'string').map(courseKey))] : []);
   const limit = Number(saved.maxCredits);
-  return { skip, maxCredits: saved.maxCredits != null && Number.isFinite(limit) && limit > 0 && limit <= 40 ? limit : null };
+  return { picked: keys(saved.picked), skip: keys(saved.skip), maxCredits: saved.maxCredits != null && Number.isFinite(limit) && limit > 0 && limit <= 40 ? limit : null };
 }

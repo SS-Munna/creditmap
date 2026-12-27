@@ -88,7 +88,7 @@ export default function Report({ program, term, edition, minor, sections, myCour
     return { key, code: displayCode(entry.code), title: entry.title ?? info?.title ?? '', credits: entry.credits ?? info?.credits ?? 3, grade: entry.grade ?? '' };
   }).sort((a, b) => a.code.localeCompare(b.code));
   const plannedRows = Object.entries(planned).map(([key, entry]) => ({
-    key, code: displayCode(entry.code), title: entry.title ?? '', credits: entry.credits ?? 3, grade: entry.grade ?? '', retakeOf: myCourses[key]?.grade ?? null,
+    key, code: displayCode(entry.code), title: entry.title ?? courseIndex.get(identify(key))?.title ?? '', credits: entry.credits ?? 3, grade: entry.grade ?? '', retakeOf: myCourses[key]?.grade ?? null,
   }));
   const now = summarize(rows);
   const state = standing(now.cgpa);

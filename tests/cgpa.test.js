@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, combine, requiredAverage, gradeFor, standing, gradePoint, formatGpa, gradeCodes, isUnfinished, cgpaWith, assignGrades, routeFor, retakeOptions, findRoutes, graduationAverage } from '../src/cgpa.js';
+import { summarize, combine, requiredAverage, gradeFor, standing, gradePoint, formatGpa, gradeCodes, isUnfinished, cgpaWith, assignGrades, routeFor, retakeOptions, findRoutes, graduationAverage, pathFor } from '../src/cgpa.js';
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 
@@ -99,8 +99,8 @@ test('assignGrades: lowest top grade, then lowers the biggest courses one step w
   assert.deepEqual(Object.values(grades).sort(), ['A-', 'B+']);
   // A retake must beat its old grade, even when a lower grade would do.
   assert.equal(assignGrades([{ key: 'R', credits: 3, retakeOf: 'B' }], 0).R, 'B+');
-  // Nothing improves on an A.
-  assert.equal(assignGrades([{ key: 'R', credits: 3, retakeOf: 'A' }], 0), null);
+  // Nothing improves on an A, but a retaken A has to be an A again to keep it.
+  assert.equal(assignGrades([{ key: 'R', credits: 3, retakeOf: 'A' }], 0).R, 'A');
   // More than straight A's can give.
   assert.equal(assignGrades([{ key: 'X', credits: 3 }], 13), null);
 });
@@ -171,4 +171,62 @@ test('cgpaWith: previews a CGPA with changed grades, used for impact hints', () 
   // A new course at a low grade pulls it down.
   assert.ok(cgpaWith(record, [{ key: 'NEW101', credits: 3, grade: 'C' }]) < now);
   close(cgpaWith(record, []), now);
+});
+
+test('findRoutes: planning to retake an A course does not make a target unreachable', () => {
+  const current = [{ key: 'A1', credits: 3, grade: 'A' }, { key: 'C1', credits: 3, grade: 'C' }];
+  const { routes } = findRoutes({ current, planned: [{ key: 'A1', credits: 3 }], target: 2.5, allowed: [] });
+  assert.deepEqual(routes[0].grades, { A1: 'A' });
+});
+
+// 12 credits, 27 quality points: CGPA 2.25. An A adds 9 (D1), 6 (C1) or 0 (A1) points.
+const mixed = [
+  { key: 'D1', credits: 3, grade: 'D' }, { key: 'C1', credits: 3, grade: 'C' }, { key: 'C2', credits: 3, grade: 'C' }, { key: 'A1', credits: 3, grade: 'A' },
+];
+
+test('pathFor: enough picks give a grade for each course that really reaches the target', () => {
+  const path = pathFor({ current: mixed, picked: ['D1', 'C1'], target: 3.25 });
+  assert.equal(path.status, 'enough');
+  assert.deepEqual(Object.keys(path.route.grades).sort(), ['C1', 'D1']);
+  assert.ok(cgpaWith(mixed, path.route.taking.map(({ key, credits }) => ({ key, credits, grade: path.route.grades[key] }))) >= 3.25);
+  assert.deepEqual(path.rest.map(({ key }) => key), ['C2']);
+});
+
+test('pathFor: picks that fall short say how many more retakes or new credits it takes', () => {
+  const path = pathFor({ current: mixed, picked: ['C1'], target: 3.4 });
+  assert.equal(path.status, 'short');
+  close(path.best, 33 / 12);
+  // 40.8 points needed: D1 brings 42, C2 alone only 39.
+  assert.equal(path.more, 1);
+  assert.equal(path.rest[0].key, 'D1');
+  assert.equal(pathFor({ current: mixed, picked: ['C1', 'D1'], target: 3.4 }).status, 'enough');
+  // The new credits it names are enough at A, and one fewer is not.
+  const withNew = (credits) => cgpaWith(mixed, [{ key: 'C1', credits: 3, grade: 'A' }, { key: 'N', credits, grade: 'A' }]);
+  assert.ok(withNew(path.newCredits) >= 3.4 - 1e-9);
+  assert.ok(withNew(path.newCredits - 1) < 3.4);
+});
+
+test('pathFor: a 4.00 needs every course below A, and new credits can never do it', () => {
+  const path = pathFor({ current: [...mixed, { key: 'W1', credits: 3, grade: 'W' }], picked: ['C1'], target: 4 });
+  assert.equal(path.more, 2);
+  assert.equal(path.newCredits, null);
+  assert.equal(pathFor({ current: mixed, picked: ['C1', 'C2', 'D1'], target: 4 }).status, 'enough');
+});
+
+test('pathFor: nothing picked is “met” or “empty”, and a course no longer on record is ignored', () => {
+  assert.equal(pathFor({ current: mixed, target: 2 }).status, 'met');
+  const empty = pathFor({ current: mixed, picked: ['GONE'], target: 3 });
+  assert.equal(empty.status, 'empty');
+  assert.equal(empty.more, 1);
+  // No grades at all: nothing to retake, and no crash.
+  const none = pathFor({ current: [], target: 3 });
+  assert.equal(none.status, 'empty');
+  assert.equal(none.more, null);
+});
+
+test('pathFor: planned courses count with the picks, and a planned retake is not counted twice', () => {
+  const path = pathFor({ current: mixed, planned: [{ key: 'N1', credits: 3 }, { key: 'D1', credits: 3 }], picked: ['D1'], target: 3 });
+  assert.deepEqual(path.route.taking.map(({ key }) => key), ['N1', 'D1']);
+  assert.equal(path.route.credits, 6);
+  assert.equal(path.route.taking[1].retakeOf, 'D');
 });
