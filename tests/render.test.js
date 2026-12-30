@@ -189,6 +189,7 @@ for (const school of schools) {
           ['every low grade picked', 'choose', { picked: low, target: '3.00' }, /Get these grades to reach 3\.00|You’re already at|What you need/],
           ['suggested paths', 'suggest', {}, /Ways to reach 3\.50/],
           ['by graduation', 'graduation', {}, /graduation-panel/],
+          ['your grades', 'grades', {}, /class="grade-table"[\s\S]*(Retake to A:|An A adds) \+\d\.\d\d[\s\S]*class="live-bar"/],
         ];
         for (const [name, initialView, options, shows] of ways) {
           problems.push(...render(`${where}, CGPA page, ${name}`, {

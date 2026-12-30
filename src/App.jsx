@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { schools } from './catalog.js';
 import { minorGroupsFor } from './minors.js';
 import { semesters, getDegree, getMinor, describeDegree } from './resolve.js';
@@ -66,7 +67,8 @@ export default function App({ initialView }) {
   }, [degree, minorCurriculum, identify]);
 
   // What's left in the selected plan, offered on the CGPA page for next semester, and
-  // the degree credits left (for a target by graduation).
+  // the credits left before graduating (for a target by graduation). A minor that IUB's
+  // degree total doesn't include still has to be taken, so its credits are added.
   const { leftOptions, creditsToGraduate, sections } = useMemo(() => {
     if (!ready) return { leftOptions: [], creditsToGraduate: null, sections: null };
     const progress = planProgress(degree, minorCurriculum, checked);
@@ -76,7 +78,9 @@ export default function App({ initialView }) {
         ...leftToDo(degreeSection).items.map((item) => ({ ...item, section: 'Degree' })),
         ...(minor ? leftToDo(minorSection).items.map((item) => ({ ...item, section: 'Minor' })) : []),
       ],
-      creditsToGraduate: degreeSection.hasTarget ? degreeSection.remaining.min : null,
+      creditsToGraduate: degreeSection.hasTarget
+        ? degreeSection.remaining.min + (minor && !degreeSection.minorShare && minorSection.hasTarget ? minorSection.remaining.min : 0)
+        : null,
       sections: progress.sections,
     };
   }, [ready, degree, minorCurriculum, checked, minor]);
@@ -103,6 +107,14 @@ export default function App({ initialView }) {
   }, [page]);
 
   // After the first lookup, the checklist follows the form as it changes.
+  // Opens the plan form (it can be closed or scrolled away) with the minor field focused.
+  function chooseMinor() {
+    flushSync(() => setEditing(true));
+    const field = document.getElementById('minor');
+    field?.scrollIntoView({ block: 'center' });
+    field?.focus({ preventScroll: true });
+  }
+
   function changePlan(field, value) {
     setPlan((previous) => ({
       ...previous,
@@ -319,6 +331,7 @@ export default function App({ initialView }) {
                 cgpa={cgpa}
                 printReport={printReport}
                 changePlan={editing ? null : () => setEditing(true)}
+                chooseMinor={chooseMinor}
                 initialView={initialView}
               /> : (
                 <div className="results-empty">

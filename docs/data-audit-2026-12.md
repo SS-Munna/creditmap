@@ -40,3 +40,13 @@ These conflict on IUB's own pages, and each list's note says how:
 - `src/import/build.js`: wildcard expansion, `rowFixes`, foundation figures checked against the published foundation total, notes for code and structure conflicts, tidier titles.
 - `src/import/rules.js`: a core at most one credit under its rows counts the heading; "Any 1" with mixed credits counts the stated credits.
 - Tests: `tests/progress.test.js` (overflow) and `tests/import.test.js` (clean-ups), plus the dataset invariants in `tests/data.test.js`.
+
+## Follow-up, 30 December 2026: the minor inside the degree total
+
+Reported by a student: CSC showed 40 credits left, but the courses listed didn’t add up to that. The degree total already includes the 15-credit minor, and CreditMap was counting the minor separately and showing its credits as “not listed by IUB”.
+
+- Checked against the program-structure table of every program and edition in the IUB snapshot, and against IUB’s live pages for CSC, CSE and Finance on the same day.
+- The minor now counts toward the degree wherever IUB’s table has a minor row. The reported case went from 40 to 28 credits left: 22 listed + 3 minor + 3 not listed.
+- The 3 CSC credits still not listed are IUB’s own gap: its structure asks for 59 core credits, and its core course list adds up to 56.
+- Published totals from the same tables were added where the record had none (Accounting, English Language Teaching).
+- `tests/progress.test.js` checks that the credits left equal the parts shown for every program with every minor.

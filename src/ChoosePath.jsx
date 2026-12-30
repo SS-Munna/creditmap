@@ -3,6 +3,7 @@
 // The arithmetic is pathFor in cgpa.js.
 import { useRef, useState } from 'react';
 import { formatGpa } from './cgpa.js';
+import { GainChip } from './live.jsx';
 
 const firstShown = 8;
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -107,7 +108,7 @@ function Answer({ target, path, picks, courses, gainOf, onAdd, creditsToGraduate
 }
 
 export default function ChoosePath({
-  target, path, options, ticked, onToggle, onAdd, onClear, newCourses, onRemoveNew, picker, courses, gainOf, creditsToGraduate, limit, inUse, hasPlan, onSave, showGrades,
+  target, path, options, ticked, onToggle, onAdd, onClear, newCourses, onRemoveNew, picker, courses, gainOf, creditsToGraduate, newCredits, limit, inUse, hasPlan, onSave, showGrades,
 }) {
   const [showAll, setShowAll] = useState(false);
   const answerRef = useRef(null);
@@ -122,14 +123,14 @@ export default function ChoosePath({
           {ticked.size > 0 && <button type="button" className="text-button" onClick={onClear}>Untick all ({ticked.size})</button>}
         </div>
         {options.length === 0 ? <p className="checklist-note empty-block">No finished course can be raised by a retake yet. Courses with a grade below A appear here.</p> : <>
-          <p className="checklist-note path-hint">The ones that raise your CGPA most come first. Check with your advisor that you can retake a course.</p>
+          <p className="checklist-note path-hint">The ones that raise your CGPA most come first. Check with your advisor that you can retake a course.{newCredits > 0 && ` The numbers count your ${newCredits} new ${newCredits === 1 ? 'credit' : 'credits'} too.`}</p>
           <ul className="retake-list path-list">
             {visible.map(({ key, code, title, credits, grade }) => (
               <li key={key}>
                 <label className={ticked.has(key) ? 'path-row picked' : 'path-row'}>
                   <input type="checkbox" checked={ticked.has(key)} onChange={() => onToggle(key)}/>
                   <span className="retake-name"><span className="course-code">{code}</span><span className="course-title">{title}</span></span>
-                  <span className="retake-grade">now {grade} · {credits} cr{gainOf(key) >= 0.005 && <span className="impact-chip">A adds +{gainOf(key).toFixed(2)}</span>}</span>
+                  <span className="retake-grade">now {grade} · {credits} cr<GainChip label="A adds" gain={gainOf(key)}/></span>
                 </label>
               </li>
             ))}

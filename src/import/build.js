@@ -247,6 +247,21 @@ export function importedStart(programId) {
   return editions.map(({ from }) => from).sort((a, b) => termIndex(a) - termIndex(b))[0];
 }
 
+// What IUB's program-structure table says about the whole degree: its total credits, and
+// how many of them are for a minor. Null when IUB publishes no structure for the intake.
+export function degreeStructure(programId, term) {
+  const snapshot = byProgram.get(programId)?.snapshot;
+  const structure = (snapshot && pickEdition(snapshot, term)?.structure) || [];
+  if (!structure.length) return null;
+  const minor = structure.find(([label, credits]) => /\bminor\b/i.test(label) && /^\d+$/.test(credits));
+  const total = structure.find(([label, credits]) => /^total\b/i.test(label) && /^\d+(\s*-\s*\d+)?$/.test(credits));
+  return {
+    minorCredits: minor ? Number(minor[1]) : 0,
+    orSpecialization: Boolean(minor) && /speciali[sz]ation/i.test(minor[0]),
+    total: total ? total[1].replace(/\s*-\s*/, '–') : null,
+  };
+}
+
 export function importedDegree(programId, term) {
   const entry = byProgram.get(programId);
   if (!entry?.snapshot) return null;

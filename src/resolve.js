@@ -6,7 +6,7 @@ import { getAdditionalMinorCurriculum } from './additional-minor-curricula.js';
 import { getSupplementalCurriculum } from './supplemental-curricula.js';
 import { getLinkedCurriculum } from './linked-curricula.js';
 import { rangeLabel } from './import/editions.js';
-import { importedDegree, importedMinor, importedStart } from './import/build.js';
+import { degreeStructure, importedDegree, importedMinor, importedStart } from './import/build.js';
 
 export { rangeLabel };
 
@@ -34,6 +34,19 @@ function handDegree(program, year, semester) {
 // Hand-checked records keep priority. An imported record is used where none exists,
 // or where it is dated to the intake and the hand-checked one is only an undated reference.
 export function getDegree(program, year, semester) {
+  const record = degreeRecord(program, year, semester);
+  const structure = degreeStructure(program.id, `${year}-${semester}`);
+  if (!structure || !record.groups.length) return record;
+  // IUB's degree totals include the minor (CSC: 42 + 59 + 12 + 6 + 15 = 134).
+  return {
+    ...record,
+    ...(record.totalCredits || record.publishedTotal || !structure.total ? {} : { publishedTotal: structure.total }),
+    minorCredits: structure.minorCredits,
+    minorOrSpecialization: structure.orSpecialization,
+  };
+}
+
+function degreeRecord(program, year, semester) {
   if (program.id === 'csc') return year === '2021' && semester === 'Autumn' ? cscAutumn2021 : cscPublished;
 
   const hand = handDegree(program, year, semester);

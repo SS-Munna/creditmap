@@ -27,11 +27,12 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 | `src/storage.js` | Reads and validates saved data (sessionStorage, so it ends with the tab; `moveDeviceData` moves anything an older build left in localStorage into the tab and deletes it) |
 | `src/PixelBuddy.jsx` | The animated logo sprite; `cheer()` triggers its thumbs-up |
 | `src/Report.jsx` | The printable report; hidden on screen, shown by the print styles for “Save report (PDF)” |
-| `src/cgpa.js` | Pure CGPA rules: grade points, retakes, standing, and target paths (`pathFor`: the grades needed in the courses a student picked, or how much more is needed; `findRoutes`: suggested retakes and grades that reach a target) |
+| `src/cgpa.js` | Pure CGPA rules: grade points, retakes, standing, what an A in a course adds (`gainFromA`), and target paths (`pathFor`: the grades needed in the courses a student picked, or how much more is needed; `findRoutes`: suggested retakes and grades that reach a target) |
 | `src/main.jsx` | Mounts the app in the page and moves old device data into the tab first |
 | `src/App.jsx` | App shell: Planner/CGPA navigation (`#/` and `#/cgpa`), the plan form, the shared course record. `initialView` opens the results on a given tab, or the CGPA page on a given path (used by the render test) |
 | `src/PlannerResults.jsx` | Checklist, What’s left, other courses, sources |
 | `src/CgpaPage.jsx` | CGPA calculator, suggested routes and next-semester planner |
+| `src/live.jsx` | Numbers that ease and glow when they change (`useTweened`, `GainChip`) |
 | `src/ChoosePath.jsx` | “Choose my path”: the retake list and the answer beside it |
 | `src/*-curricula.js` | Hand-checked curriculum data, transcribed from IUB sources |
 | `src/data/iub/` | Generated snapshot of IUB’s published program data. Never edit by hand |
@@ -43,6 +44,7 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 - `scope` is the evidence level. `'dated'` means IUB dates the catalog to the student's intake. `'reference'` means it is published without an admission date. **A missing scope counts as reference.** A group's own `scope` overrides its record's.
 - `rule: 'all'` = every listed course is required. `rule: 'choose'` = earn `credits` from the list. `rule: 'observed'` = courses you can tick that have no confirmed placement.
 - `options.requiredFrom` + `requiredFromCredits` express a compulsory subset inside a choose group.
+- **The minor is part of most degree totals.** IUB’s program-structure tables put 15 minor credits inside the total (CSC: 42 + 59 + 12 + 6 + 15 = 134). `degreeStructure` in `src/import/build.js` reads that row for the student’s intake and `getDegree` adds it as `minorCredits`; never type it in by hand. `planProgress` then counts minor credits toward the degree, so credits left = listed courses + minor + credits IUB counts but lists nowhere. CSE from Spring 2024, Biochemistry, Pharmacy and Law have no minor row, so a minor there is on top. Mathematics and Physics publish no structure table, so CreditMap makes no claim for them.
 - Each checked course earns credit once. Within the degree, a course goes to the group that requires it, then to a group whose compulsory subset needs it, then to the most specific group with room. A course the degree uses is never taken by the minor; the minor shows it as awaiting approval.
 - **Priority:** CSC and hand-checked records come first. An imported record is used where no hand-checked one exists, or where it is dated to the intake and the hand-checked one is only an undated reference (HRM, for example). The Environmental Management and Environmental Science minors stay hand-checked. Business-school minors use the imported version for the student’s admission-term edition and student group (BBA, outside the business school, B.Sc. Computer Science).
 - **Imported rules** carry a confidence. *Clear* rules come straight from IUB’s heading. *Inferred* rules use a known IUB wording: a compulsory subset (“any one of BDS 109 …”), a credit range (counted at its minimum), a program-structure row, or a minor group worked out as the 15-credit total minus the other groups. *Rule not confirmed* tables are course lists that count no credits. Imported records always list a missing item, so they never show as Confirmed.

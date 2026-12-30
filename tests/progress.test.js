@@ -5,6 +5,9 @@ import { cscAutumn2021 } from '../src/csc-curriculum.js';
 import { environmentMinors } from '../src/environment-curricula.js';
 import { getAdditionalMinorCurriculum } from '../src/additional-minor-curricula.js';
 import { linkedCurricula } from '../src/linked-curricula.js';
+import { schools } from '../src/catalog.js';
+import { minorGroupsFor } from '../src/minors.js';
+import { getDegree, getMinor } from '../src/resolve.js';
 
 const envManagement = environmentMinors['environmental-management'];
 const group = (section, id) => section.groups.find((entry) => entry.id === id);
@@ -230,4 +233,88 @@ test('CSC: no course-list groups remain, and every group is a countable requirem
     assert.ok(record.groups.every(({ rule }) => rule === 'all' || rule === 'choose'));
     assert.ok(!record.groups.some(({ title }) => /schedule|listed/i.test(title)));
   }
+});
+
+// ---- The minor inside the degree total ----------------------------------------
+
+const cscProgram = schools.flatMap(({ programs }) => programs).find(({ id }) => id === 'csc');
+const environmentalScience = minorGroupsFor('csc').flatMap(({ minors }) => minors).find(({ name }) => name === 'Environmental Science');
+
+// Every course of a record's requirement groups, up to each group's credits.
+function finishAll(record, except = []) {
+  const picked = [];
+  for (const group of record.groups.filter(({ rule }) => rule === 'all' || rule === 'choose')) {
+    let credits = 0;
+    const required = new Set(group.options?.requiredFrom ?? []);
+    for (const course of [...group.courses].sort((a, b) => required.has(b.code) - required.has(a.code))) {
+      if (group.rule === 'choose' && credits >= group.credits) break;
+      if (except.includes(course.code) || picked.includes(course.code)) continue;
+      picked.push(course.code);
+      credits += course.credits;
+    }
+  }
+  return picked;
+}
+
+test('CSC: IUB’s 134 credits include the 15-credit minor', () => {
+  const degree = getDegree(cscProgram, '2021', 'Autumn');
+  const minor = getMinor(environmentalScience, cscProgram, { school: 'sets', year: '2021', semester: 'Autumn' });
+  assert.equal(degree.minorCredits, 15);
+  const [section] = planProgress(degree, minor, []).sections;
+  assert.deepEqual(section.remaining, { min: 134, max: 134 });
+  assert.equal(section.totals.tracked.target + section.minorShare.credits + section.unmapped, 134);
+  assert.equal(section.unmapped, 3); // IUB says 59 core credits; its core list adds up to 56.
+});
+
+test('CSC: a student with 94 degree and 12 minor credits has 28 left, not 40', () => {
+  const degree = getDegree(cscProgram, '2021', 'Autumn');
+  const minor = getMinor(environmentalScience, cscProgram, { school: 'sets', year: '2021', semester: 'Autumn' });
+  const electives = degree.groups.find(({ title }) => title === 'CSC major electives').courses.map(({ code }) => code);
+  const left = ['CSC 430', 'CSC 430L', 'MAT 301', 'CSC 498', 'CSE 499', ...electives.slice(1)];
+  const checked = [...new Set([...finishAll(degree, left), ...finishAll(minor, ['ENV 205'])])];
+  const [degreeSection, minorSection] = planProgress(degree, minor, checked).sections;
+  assert.equal(degreeSection.totals.tracked.earned, 94);
+  assert.equal(minorSection.totals.tracked.earned, 12);
+  assert.equal(degreeSection.done, 106);
+  assert.deepEqual(degreeSection.remaining, { min: 28, max: 28 });
+  assert.equal(leftToDo(degreeSection).creditsLeft + leftToDo(minorSection).creditsLeft + degreeSection.unmapped, 28);
+});
+
+test('a course the degree already uses is not counted again through the minor', () => {
+  const group = (id, codes) => ({ id, title: id, rule: 'all', credits: codes.length * 3, courses: codes.map((code) => ({ code, title: code, credits: 3 })) });
+  const degree = { scope: 'reference', publishedTotal: 12, minorCredits: 6, groups: [group('core', ['ABC 101', 'ABC 102'])] };
+  const minor = { scope: 'reference', totalCredits: 6, groups: [group('minor', ['ABC 101', 'XYZ 201'])] };
+  const [section] = planProgress(degree, minor, ['ABC 101', 'XYZ 201']).sections;
+  assert.equal(section.done, 6);
+  assert.deepEqual(section.remaining, { min: 6, max: 6 });
+});
+
+test('a degree whose total has no minor leaves the minor on top of it', () => {
+  const cse = schools.flatMap(({ programs }) => programs).find(({ id }) => id === 'cse');
+  const degree = getDegree(cse, '2025', 'Spring');
+  assert.equal(degree.minorCredits, 0);
+  assert.equal(planProgress(degree, null, []).sections[0].minorShare, null);
+  assert.equal(getDegree(cse, '2022', 'Spring').minorCredits, 15);
+});
+
+test('every program: the credits left always equal the parts shown, with every minor', () => {
+  let cases = 0;
+  for (const school of schools) for (const program of school.programs) for (const [year, semester] of [['2021', 'Autumn'], ['2024', 'Spring'], ['2026', 'Autumn']]) {
+    const degree = getDegree(program, year, semester);
+    for (const minor of [null, ...minorGroupsFor(program.id).flatMap(({ minors }) => minors)]) {
+      const record = getMinor(minor, program, { school: school.id, year, semester });
+      const all = [...new Set([...finishAll(degree), ...finishAll(record ?? { groups: [] })])];
+      for (const checked of [[], all.filter((_, index) => index % 2), all]) {
+        const [section, minorSection] = planProgress(degree, record, checked).sections;
+        if (!section.hasTarget) continue;
+        const where = `${program.id} ${semester} ${year} + ${minor?.name ?? 'no minor'}, ${checked.length} ticked`;
+        const parts = leftToDo(section).creditsLeft + (section.minorShare?.left ?? 0) + section.unmapped;
+        assert.equal(section.remaining.min, parts, where);
+        assert.equal(section.done + section.remaining.min, section.required.min, where);
+        if (section.minorShare) assert.equal(section.minorShare.earned, Math.min(section.minorShare.credits, minorSection.totals.tracked.earned), where);
+        cases += 1;
+      }
+    }
+  }
+  assert.ok(cases > 3000, `${cases} cases`);
 });

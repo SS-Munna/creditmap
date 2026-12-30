@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarize, combine, requiredAverage, gradeFor, standing, gradePoint, formatGpa, gradeCodes, isUnfinished, cgpaWith, assignGrades, routeFor, retakeOptions, findRoutes, graduationAverage, pathFor } from '../src/cgpa.js';
+import { summarize, combine, requiredAverage, gradeFor, standing, gradePoint, formatGpa, gradeCodes, isUnfinished, cgpaWith, assignGrades, routeFor, retakeOptions, findRoutes, graduationAverage, pathFor, gainFromA } from '../src/cgpa.js';
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 
@@ -229,4 +229,34 @@ test('pathFor: planned courses count with the picks, and a planned retake is not
   assert.deepEqual(path.route.taking.map(({ key }) => key), ['N1', 'D1']);
   assert.equal(path.route.credits, 6);
   assert.equal(path.route.taking[1].retakeOf, 'D');
+});
+
+test('gainFromA: what an A adds shrinks as later courses are graded', () => {
+  const start = [{ key: 'F1', credits: 3, grade: 'F' }, { key: 'C1', credits: 3, grade: 'C' }, { key: 'B1', credits: 3, grade: 'B' }];
+  const later = [...start, { key: 'A1', credits: 3, grade: 'A' }, { key: 'B2', credits: 3, grade: 'B+' }, { key: 'A2', credits: 3, grade: 'A' }];
+  assert.equal(gainFromA(start, 'F1').toFixed(2), '1.33');
+  assert.equal(gainFromA(later, 'F1').toFixed(2), '0.67');
+  assert.equal(gainFromA(later, 'C1').toFixed(2), '0.33');
+  for (const { key, credits } of later) {
+    const real = cgpaWith(later, [{ key, credits, grade: 'A' }]) - summarize(later).cgpa;
+    assert.ok(Math.abs(gainFromA(later, key) - real) < 1e-9, key);
+  }
+});
+
+test('gainFromA: new courses next semester spread the gain, matching pathFor', () => {
+  const current = [{ key: 'F1', credits: 3, grade: 'F' }, { key: 'C1', credits: 3, grade: 'C' }, { key: 'B1', credits: 12, grade: 'B' }];
+  const planned = [{ key: 'N1', credits: 3 }, { key: 'N2', credits: 3 }, { key: 'N3', credits: 3 }];
+  assert.equal(gainFromA(current, 'F1').toFixed(2), '0.67');
+  assert.equal(gainFromA(current, 'F1', 9).toFixed(2), '0.44');
+  const best = (picked) => pathFor({ current, planned, picked, target: 4 }).best;
+  assert.ok(Math.abs(best(['F1']) - best([]) - gainFromA(current, 'F1', 9)) < 1e-9);
+});
+
+test('gainFromA: a course without a grade, and cases with nothing to add', () => {
+  const current = [{ key: 'B1', credits: 3, grade: 'B' }, { key: 'NEW', credits: 3, grade: '' }, { key: 'A1', credits: 3, grade: 'A' }, { key: 'Z', credits: 0, grade: 'C' }];
+  assert.equal(gainFromA(current, 'NEW').toFixed(2), '0.17');
+  assert.equal(gainFromA(current, 'A1'), 0);
+  assert.equal(gainFromA(current, 'Z'), 0);
+  assert.equal(gainFromA(current, 'missing'), 0);
+  assert.equal(gainFromA([{ key: 'NEW', credits: 3, grade: '' }], 'NEW'), 0);
 });

@@ -35,17 +35,16 @@ function Ring({ value }) {
 
 function Progress({ label, name, section }) {
   if (!section?.hasTarget) return null;
-  const { totals, published, remaining, estimate } = section;
-  const total = published ? published.min : totals.tracked.target;
-  const share = total ? Math.min(100, (totals.tracked.earned / total) * 100) : 0;
+  const { done, required, remaining, estimate } = section;
+  const share = required.min ? Math.min(100, (done / required.min) * 100) : 0;
   return (
     <div className="rp-progress">
       <div className="rp-progress-top">
         <span className="rp-label">{label}</span>
-        <span className="rp-progress-left"><strong>{remaining.max === 0 ? 'Done' : `${estimate ? 'about ' : ''}${range(remaining)}`}</strong>{remaining.max === 0 ? '' : ' cr left'}</span>
+        <span className="rp-progress-left"><strong>{remaining.min === 0 ? 'Done' : `${estimate ? 'about ' : ''}${range(remaining)}`}</strong>{remaining.min === 0 ? '' : ' cr left'}</span>
       </div>
       <div className="rp-bar"><span style={{ width: `${share}%` }}/></div>
-      <p className="rp-small">{totals.tracked.earned} of {published ? range(published) : totals.tracked.target} credits done{name ? ` · ${name}` : ''}</p>
+      <p className="rp-small">{done} of {range(required)} credits done{name ? ` · ${name}` : ''}</p>
     </div>
   );
 }
@@ -56,7 +55,11 @@ function LeftCards({ label, section }) {
   const ordered = [...left.items.filter(({ kind }) => kind === 'required'), ...left.items.filter(({ kind }) => kind !== 'required')];
   return (
     <section className="rp-left">
-      <h3>{label}<span>{left.items.length ? `${left.creditsLeft} cr in listed requirements${section.unmapped > 0 ? ` + about ${section.unmapped} cr not listed` : ''}` : 'Every listed requirement is ticked'}</span></h3>
+      <h3>{label}<span>{[
+        left.items.length ? `${left.creditsLeft} cr in listed requirements` : 'Every listed requirement is ticked',
+        ...(section.minorShare?.left > 0 && !section.minorShare.chosen ? [`${section.minorShare.left} cr for a minor, not chosen yet`] : []),
+        ...(section.unmapped > 0 ? [`about ${section.unmapped} cr not listed by IUB`] : []),
+      ].join(' + ')}</span></h3>
       <div className="rp-cards">
         {ordered.map((item) => {
           const required = item.kind === 'required';
@@ -138,7 +141,7 @@ export default function Report({ program, term, edition, minor, sections, myCour
           {iras && <span className="rp-small">iRAS shows {iras}</span>}
         </div>
         <div className="rp-progresses">
-          <Progress label="Degree" section={degreeSection}/>
+          <Progress label={degreeSection?.minorShare ? 'Degree, with minor' : 'Degree'} section={degreeSection}/>
           {minor && <Progress label="Minor" name={minor.name} section={minorSection}/>}
           {!degreeSection?.hasTarget && <p className="rp-small">Choose a program in CreditMap to see degree progress.</p>}
         </div>
@@ -198,7 +201,7 @@ export default function Report({ program, term, edition, minor, sections, myCour
       {hasLeft && (
         <section className="rp-section">
           <h2>What’s left</h2>
-          <LeftCards label="Degree" section={degreeSection}/>
+          <LeftCards label={degreeSection.minorShare ? 'Major and foundation' : 'Degree'} section={degreeSection}/>
           {minor && <LeftCards label={`${minor.name} minor`} section={minorSection}/>}
         </section>
       )}

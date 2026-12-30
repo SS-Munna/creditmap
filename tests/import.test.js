@@ -101,9 +101,10 @@ test('the importer only reads published data', () => {
 });
 
 test('hand-checked records keep priority over imports', () => {
-  assert.equal(getDegree(program('csc'), '2021', 'Autumn'), cscAutumn2021);
-  assert.equal(getDegree(program('cse'), '2024', 'Spring'), otherCurricula.cse['Curriculum 01']);
-  assert.equal(getDegree(program('finance'), '2024', 'Spring'), linkedCurricula.finance[1]);
+  // The degree also carries IUB's minor credits, so compare the course lists themselves.
+  assert.equal(getDegree(program('csc'), '2021', 'Autumn').groups, cscAutumn2021.groups);
+  assert.equal(getDegree(program('cse'), '2024', 'Spring').groups, otherCurricula.cse['Curriculum 01'].groups);
+  assert.equal(getDegree(program('finance'), '2024', 'Spring').groups, linkedCurricula.finance[1].groups);
   // Undated on both sides: the hand-checked reference stays.
   assert.equal(getDegree(program('eee'), '2024', 'Spring').imported, undefined);
   const plan = { school: 'sets', semester: 'Autumn', year: '2021' };

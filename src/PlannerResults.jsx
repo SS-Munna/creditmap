@@ -14,29 +14,38 @@ const range = ({ min, max }) => (min === max ? `${min}` : `${min}–${max}`);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 // One line of progress: credits left in words, a bar, and what the figure is based on.
-function ProgressRow({ label, section, empty, onExplain }) {
-  const { totals, published, remaining, unmapped, estimate, hasTarget, pendingCredits } = section;
+function ProgressRow({ label, section, empty, onExplain, note }) {
+  const { done: earned, required, published, remaining, unmapped, estimate, hasTarget, pendingCredits, minorShare } = section;
   if (!hasTarget) {
     return <div className="progress-row"><div className="progress-top"><h3>{label}</h3></div><p className="progress-caption">{empty}</p></div>;
   }
-  const denominator = published?.min ?? totals.tracked.target;
-  const share = denominator ? Math.min(1, totals.tracked.earned / denominator) : 0;
-  const total = published ? range(published) : totals.tracked.target;
-  const done = remaining.max === 0;
+  const share = required.min ? Math.min(1, earned / required.min) : 0;
+  const total = range(required);
+  // Some IUB totals are a range (124–125); meeting the lower end finishes the degree.
+  const done = remaining.min === 0;
+  const spread = remaining.max - remaining.min;
+  // The parts add up to the credits left, so every credit is accounted for.
+  const parts = [
+    [leftToDo(section).creditsLeft, minorShare ? 'major and foundation' : 'listed below'],
+    [minorShare?.left ?? 0, minorShare?.chosen ? 'minor' : `minor${section.minorOrSpecialization ? ' or specialization' : ''} (not chosen)`],
+    [unmapped, 'not listed by IUB'],
+  ].filter(([credits]) => credits > 0);
+  const showParts = !done && (parts.length > 1 || spread > 0 || (minorShare?.left ?? 0) + unmapped > 0);
   return (
     <div className="progress-row">
       <div className="progress-top">
         <h3>{label}</h3>
         <p className="progress-left">{done ? <strong>Done ✓</strong> : <><span className="progress-about">{estimate ? 'about ' : ''}</span><strong>{range(remaining)}</strong> credits left</>}</p>
       </div>
-      <div className="meter" role="img" aria-label={`${totals.tracked.earned} of ${total} credits done`}><span style={{ width: `${share * 100}%` }}/></div>
+      <div className="meter" role="img" aria-label={`${earned} of ${total} credits done`}><span style={{ width: `${share * 100}%` }}/></div>
       <p className="progress-caption">
-        {totals.tracked.earned} of {total} credits done
-        {unmapped > 0 && <> · {unmapped} cr not listed by IUB yet</>}
+        {earned} of {total} credits done{minorShare && (minorShare.chosen ? ', with your minor' : ', with a minor')}
+        {note && <> · {note}</>}
         {!published && <> · IUB hasn’t published the total</>}
         {pendingCredits > 0 && <> · {pendingCredits} cr need approval</>}
         {estimate && <> · <button type="button" className="text-button quiet" onClick={onExplain}>Why “about”?</button></>}
       </p>
+      {showParts && <p className="progress-parts">Left: {parts.map(([credits, name], index) => <span key={name}>{index > 0 && ' + '}<strong>{credits}</strong> {name}</span>)}{spread > 0 && ` + up to ${spread} more, as IUB’s total is a range`}</p>}
     </div>
   );
 }
@@ -168,6 +177,9 @@ function LeftItem({ item, toggleCourse }) {
   );
 }
 
+// IUB's total against the courses it lists, for the credits that have no course list.
+const gapReason = ({ required, unmapped, minorShare }) => `IUB’s total is ${range(required)}, but the courses it lists${minorShare ? ', with the minor,' : ''} add up to ${required.min - unmapped}`;
+
 function leftAsText(label, left, section) {
   const lines = [`${label}: ${left.creditsLeft} cr left in listed requirements`];
   const ordered = [...left.items.filter(({ kind }) => kind === 'required'), ...left.items.filter(({ kind }) => kind !== 'required')];
@@ -178,18 +190,19 @@ function leftAsText(label, left, section) {
       lines.push(`- ${item.title}: pick ${item.creditsLeft} more cr${item.subset ? `, including ${item.subset.credits} cr from ${item.subset.from.join('/')}` : ''}${item.alsoFrom.length && !item.courses.length ? ` from ${sourceList(item.alsoFrom)}` : ''}`);
     }
   }
-  if (section.unmapped > 0) lines.push(`- Plus about ${section.unmapped} cr IUB lists without a course list`);
+  if (section.minorShare?.left > 0 && !section.minorShare.chosen) lines.push(`- Plus ${section.minorShare.left} cr for a minor (not chosen yet)`);
+  if (section.unmapped > 0) lines.push(`- Plus about ${section.unmapped} cr to ask your advisor about: ${gapReason(section)}`);
   if (left.unclear.length) lines.push(`- Not confirmed: ${left.unclear.map(({ title }) => title).join('; ')}`);
   return lines.join('\n');
 }
 
-function LeftSection({ label, section, toggleCourse }) {
+function LeftSection({ label, section, toggleCourse, chooseMinor }) {
   const left = leftToDo(section);
   const choose = left.items.filter(({ kind }) => kind === 'choose');
   // Courses you must take come first; choices follow.
   const ordered = [...left.items.filter(({ kind }) => kind === 'required'), ...choose];
   if (!section.groups.length) {
-    return <section className="left-section"><h3>{label}</h3><p className="checklist-note">IUB hasn’t published a course list for this yet, so CreditMap can’t list what’s left.</p></section>;
+    return <section className="left-section"><h3>{label}</h3><p className="checklist-note">IUB hasn’t published a course list for this yet, so CreditMap can’t list what’s left{label.endsWith(' minor') ? ' or tick it off. Ask your advisor for the list' : ''}.</p></section>;
   }
   return (
     <section className="left-section" aria-label={`${label}: what's left`}>
@@ -207,7 +220,8 @@ function LeftSection({ label, section, toggleCourse }) {
       {left.items.length > 0 && <ol className="left-list">
         {ordered.map((item) => <LeftItem key={item.id} item={item} toggleCourse={toggleCourse}/>)}
       </ol>}
-      {section.unmapped > 0 && <p className="left-note">Plus about <strong>{section.unmapped} cr</strong> that IUB counts in the total but doesn’t list as courses here, such as a minor, internship or project. Check these with your advisor.</p>}
+      {section.minorShare?.left > 0 && !section.minorShare.chosen && <p className="left-note">Plus <strong>{section.minorShare.left} cr</strong> for a minor{section.minorOrSpecialization ? ' or specialization' : ''}: IUB’s total includes it. <button type="button" className="text-button" onClick={chooseMinor}>Choose your minor</button> to see its courses.</p>}
+      {section.unmapped > 0 && <p className="left-note">Plus about <strong>{section.unmapped} cr</strong> to ask your advisor about: {gapReason(section)}.</p>}
       {section.pendingCredits > 0 && <p className="left-note">{section.pendingCredits} cr already counted toward your degree also appear here; they need written approval to count twice.</p>}
       {left.unclear.length > 0 && <details className="left-note left-unclear">
         <summary>{plural(left.unclear.length, 'part')} IUB hasn’t confirmed</summary>
@@ -242,13 +256,15 @@ async function copyText(text) {
   }
 }
 
-function LeftView({ degreeSection, minorSection, minor, toggleCourse, checkedCount }) {
+function LeftView({ degreeSection, minorSection, minor, toggleCourse, checkedCount, chooseMinor }) {
+  const degreeLabel = degreeSection.minorShare ? 'Major and foundation' : 'Degree';
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState('');
 
   async function copyList() {
     const text = [
-      leftAsText('Degree', leftToDo(degreeSection), degreeSection),
+      ...(degreeSection.hasTarget ? [`Degree: ${degreeSection.estimate ? 'about ' : ''}${range(degreeSection.remaining)} credits left in total`] : []),
+      leftAsText(degreeLabel, leftToDo(degreeSection), degreeSection),
       ...(minor ? [leftAsText(`${minor.name} minor`, leftToDo(minorSection), minorSection)] : []),
     ].join('\n\n');
     if (await copyText(text)) {
@@ -272,7 +288,7 @@ function LeftView({ degreeSection, minorSection, minor, toggleCourse, checkedCou
         <textarea id="manual-copy" readOnly value={manual} rows={Math.min(14, manual.split('\n').length + 1)} onFocus={(event) => event.target.select()} ref={(node) => node?.select()}/>
         <button type="button" className="text-button" onClick={() => setManual('')}>Close</button>
       </div>}
-      <LeftSection label="Degree" section={degreeSection} toggleCourse={toggleCourse}/>
+      <LeftSection label={degreeLabel} section={degreeSection} toggleCourse={toggleCourse} chooseMinor={chooseMinor}/>
       {minor && <LeftSection label={`${minor.name} minor`} section={minorSection} toggleCourse={toggleCourse}/>}
     </div>
   );
@@ -300,7 +316,8 @@ function OutsideCourses({ courses, removeCourse }) {
   );
 }
 
-function Records({ degree, minorCurriculum, minor, recordsRef, edition, term }) {
+function Records({ degree, degreeSection, minorCurriculum, minor, recordsRef, edition, term }) {
+  const { minorShare, required } = degreeSection;
   const sources = [...new Map(
     [...(degree.sources ?? []), ...(minorCurriculum?.sources ?? [])].map((source) => [source.url, source])
   ).values()];
@@ -313,7 +330,9 @@ function Records({ degree, minorCurriculum, minor, recordsRef, edition, term }) 
       <ul className="explain">
         <li><strong>“About”</strong> means an estimate: IUB hasn’t published every rule or record for your intake yet.</li>
         <li><strong>Older catalog</strong>: IUB publishes these rules without a date, so they may differ for your intake.</li>
-        <li><strong>Not listed by IUB yet</strong>: credits in IUB’s total that have no course list here, such as a minor, internship or project.</li>
+        {minorShare && <li><strong>Your minor is part of the degree total.</strong> IUB’s {degreeSection.published ? `${range(required)} credits include` : 'program structure includes'} {minorShare.credits} for a minor{degreeSection.minorOrSpecialization ? ' or specialization' : ''}, so minor courses count toward the degree too. The minor bar shows that part on its own.</li>}
+        {minor && degree.minorCredits === 0 && <li><strong>Your minor is on top of the degree total.</strong> IUB’s program structure for this degree has no minor in it.</li>}
+        <li><strong>Not listed by IUB</strong>: credits in IUB’s total that no published course list accounts for.</li>
         <li>Each course counts once. {minor ? 'A course in both your degree and minor counts toward the degree; the minor needs written approval from your department or the Registrar.' : ''}</li>
       </ul>
       {missing.length > 0 && <>
@@ -330,7 +349,7 @@ function Records({ degree, minorCurriculum, minor, recordsRef, edition, term }) 
   );
 }
 
-export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa, printReport, changePlan, initialView }) {
+export default function PlannerResults({ program, term, edition, minor, degree, minorCurriculum, checked, myCourses, toggleCourse, removeCourse, cgpa, printReport, changePlan, chooseMinor, initialView }) {
   const [view, setView] = useState(() => initialView ?? (checked.length && degree.groups.length ? 'left' : 'degree'));
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -402,7 +421,8 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
 
       <div className="progress">
         <ProgressRow label="Degree" section={degreeSection} onExplain={openRecords} empty="IUB hasn’t published a checklist for this intake yet."/>
-        {minor && <ProgressRow label={`${minor.name} minor`} section={minorSection} onExplain={openRecords} empty="No published checklist for this minor yet."/>}
+        {minor && <ProgressRow label={`${minor.name} minor`} section={minorSection} onExplain={openRecords} empty={`No published checklist for this minor yet.${degreeSection.minorShare ? ` Its ${degreeSection.minorShare.credits} credits are in your degree total.` : ''}`}
+          note={degreeSection.minorShare ? 'part of your degree total' : degree.minorCredits === 0 ? 'on top of your degree total' : null}/>}
       </div>
       <p className="visually-hidden" aria-live="polite">
         {`Degree: ${degreeSection.hasTarget ? `${degreeSection.estimate ? 'about ' : ''}${range(degreeSection.remaining)} credits left` : 'no checklist'}.`}
@@ -416,9 +436,9 @@ export default function PlannerResults({ program, term, edition, minor, degree, 
         <button type="button" aria-pressed={view === 'records'} onClick={() => changeView('records')}>Sources</button>
       </nav>
 
-      {view === 'records' && <Records degree={degree} minorCurriculum={minorCurriculum} minor={minor} recordsRef={recordsRef} edition={edition} term={term}/>}
+      {view === 'records' && <Records degree={degree} degreeSection={degreeSection} minorCurriculum={minorCurriculum} minor={minor} recordsRef={recordsRef} edition={edition} term={term}/>}
       {view === 'left' && <div className="checklist">
-        <LeftView degreeSection={degreeSection} minorSection={minorSection} minor={minor} toggleCourse={toggleCourse} checkedCount={checked.length}/>
+        <LeftView degreeSection={degreeSection} minorSection={minorSection} minor={minor} toggleCourse={toggleCourse} checkedCount={checked.length} chooseMinor={chooseMinor}/>
         <OutsideCourses courses={outside} removeCourse={removeCourse}/>
       </div>}
       {(view === 'degree' || view === 'minor') && (

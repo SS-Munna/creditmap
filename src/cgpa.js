@@ -75,6 +75,17 @@ export function combine(current, planned) {
 // Used for what-if previews and retake impact hints.
 export const cgpaWith = (current, changes) => summarize(combine(current, changes)).cgpa;
 
+// How much an A in one course raises the CGPA, whether it replaces a grade or is the first
+// one. newCredits: other new courses taken alongside it, which spread its effect.
+export function gainFromA(current, key, newCredits = 0) {
+  const { quality, gpaCredits } = summarize(current);
+  const course = current.find((entry) => entry.key === key);
+  if (!course || !(course.credits > 0) || !gpaCredits) return 0;
+  const old = gradePoint(course.grade);
+  if (old !== null) return ((4 - old) * course.credits) / (gpaCredits + newCredits);
+  return (quality + 4 * course.credits) / (gpaCredits + course.credits) - quality / gpaCredits;
+}
+
 // The average grade point needed over the planned credits to reach a target CGPA,
 // given the current courses (retakes replace their old grade).
 export function requiredAverage(current, planned, target) {

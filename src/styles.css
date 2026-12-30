@@ -159,6 +159,7 @@ main:focus { outline: none; }
 .meter { height: 8px; margin-top: 10px; border-radius: 99px; background: #dde2d9; overflow: hidden; }
 .meter span, .mini-meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .4s var(--ease); }
 .progress-caption { margin-top: 8px; color: var(--muted); font-size: .84rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.progress-parts { margin-top: 4px; color: var(--ink); font-size: .84rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
 
 .view-nav { display: flex; flex-wrap: wrap; gap: 0 24px; padding: 0 24px; border-bottom: 1px solid var(--line); }
 .view-nav button { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; margin-bottom: -1px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: .95rem; font-weight: 630; }
@@ -424,6 +425,11 @@ details[open] > summary > .disclosure { transform: translateY(-1px) rotate(45deg
 .grade-other { min-width: 0; height: 34px; padding: 0 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--muted); font-size: .82rem; font-weight: 620; }
 .grade-other.has-value { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
 .impact-chip { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: .74rem; font-weight: 660; font-variant-numeric: tabular-nums; }
+/* Stays in view while grades are picked, so the CGPA can be seen moving. */
+.live-bar { position: sticky; bottom: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: 16px; padding: 11px 18px; border-radius: 14px; background: var(--accent); color: #fff; font-size: .94rem; font-weight: 560; font-variant-numeric: tabular-nums; box-shadow: var(--shadow); }
+.live-bar strong { font-weight: 740; }
+.grade-table input, .grade-table select { scroll-margin-bottom: 84px; }
+.live-bar > span:first-child strong { margin-left: 4px; font-size: 1.2rem; }
 .row-delta { display: block; margin-top: 3px; color: var(--muted); font-size: .76rem; font-weight: 620; font-variant-numeric: tabular-nums; }
 .row-delta.up { color: var(--accent); }
 .row-delta.down { color: var(--warn); }

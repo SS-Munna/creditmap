@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   gradeScale, otherGrades, summarize, combine, gradeFor, gradePoint, standing, formatGpa, cgpaWith,
-  findRoutes, retakeOptions, graduationAverage, pathFor,
+  findRoutes, retakeOptions, graduationAverage, pathFor, gainFromA,
 } from './cgpa.js';
 import { courseKey } from './progress.js';
 import { formatCode } from './import/rules.js';
 import { cheer } from './PixelBuddy.jsx';
 import ChoosePath from './ChoosePath.jsx';
+import { GainChip, useTweened } from './live.jsx';
 
 const greenBook2026 = 'https://ar.iub.edu.bd/handle/11348/1600';
 const greenBook2021 = 'https://ar.iub.edu.bd/handle/11348/539';
@@ -69,34 +70,6 @@ function GradePicker({ name, value, onChange, label }) {
       </select>
     </fieldset>
   );
-}
-
-// Eases a number to its new value, so CGPA changes are easy to follow.
-function useTweened(value, duration = 550) {
-  const [shown, setShown] = useState(value);
-  const last = useRef(value);
-  useEffect(() => {
-    const from = last.current;
-    const still = value === null || from === null || !Number.isFinite(value) || !Number.isFinite(from) || from === value
-      || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (still) {
-      last.current = value;
-      setShown(value);
-      return undefined;
-    }
-    let frame;
-    const start = performance.now();
-    const step = (now) => {
-      const progress = Math.min(1, (now - start) / duration);
-      const next = from + (value - from) * (1 - (1 - progress) ** 3);
-      last.current = next;
-      setShown(next);
-      if (progress < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [value, duration]);
-  return shown;
 }
 
 // The CGPA as a ring out of 4.00, with an optional lighter "after next semester"
@@ -233,7 +206,7 @@ function RetakeDialog({ dialogRef, options, skip, maxCredits, onChange, gainOf }
                 <label>
                   <input type="checkbox" checked={!skipped.has(key)} onChange={() => toggle(key)}/>
                   <span className="retake-name"><span className="course-code">{code}</span><span className="course-title">{title}</span></span>
-                  <span className="retake-grade">{grade} · {credits} cr{gainOf(key) >= 0.005 && <span className="impact-chip">A adds {signed(gainOf(key))}</span>}</span>
+                  <span className="retake-grade">{grade} · {credits} cr<GainChip label="A adds" gain={gainOf(key)}/></span>
                 </label>
               </li>
             ))}
@@ -262,7 +235,8 @@ export default function CgpaPage({
 }) {
   const [filter, setFilter] = useState('all');
   const [pick, setPick] = useState('');
-  const [path, setPath] = useState(initialPath ?? 'choose');
+  const [path, setPath] = useState(paths.some(([id]) => id === initialPath) ? initialPath : 'choose');
+  const [lastChange, setLastChange] = useState(null);
   const dialogRef = useRef(null);
 
   const rows = useMemo(() => Object.entries(myCourses).map(([key, entry]) => {
@@ -292,7 +266,7 @@ export default function CgpaPage({
   const needsGrade = rows.length - graded.length;
   const shown = filter === 'ungraded' ? rows.filter(({ grade }) => !grade) : rows;
   const state = standing(current.cgpa);
-  const [tab, setTab] = useState(graded.length ? 'target' : 'grades');
+  const [tab, setTab] = useState(graded.length && initialPath !== 'grades' ? 'target' : 'grades');
 
   const irasValue = Number(iras);
   const irasDiff = iras && Number.isFinite(irasValue) && current.cgpa !== null ? current.cgpa - irasValue : null;
@@ -300,13 +274,7 @@ export default function CgpaPage({
   const plannedWithGrades = plannedRows.filter(({ grade }) => grade);
   const semester = summarize(plannedWithGrades);
   const after = summarize(combine(rows, plannedWithGrades));
-  // What each course does to the CGPA: an A on a low-graded course (retake impact),
-  // and each planned grade's share of the change after next semester.
-  const gainOf = (key) => {
-    const row = rows.find((entry) => entry.key === key);
-    if (!row || current.cgpa === null || gradePoint(row.grade) === null || row.credits <= 0) return 0;
-    return cgpaWith(rows, [{ key, credits: row.credits, grade: 'A' }]) - current.cgpa;
-  };
+  // Each planned grade's share of the change after next semester.
   const deltaOf = (key) => {
     if (after.cgpa === null) return null;
     const without = cgpaWith(rows, plannedWithGrades.filter((entry) => entry.key !== key));
@@ -321,6 +289,10 @@ export default function CgpaPage({
   // Courses the student added themselves are fixed; suggested retakes (auto) are not.
   const fixedPlanned = plannedRows.filter(({ auto }) => !auto);
   const fixedKeys = new Set(fixedPlanned.map(({ key }) => key));
+  // What an A adds to a retake next semester. New courses taken alongside add credits, so
+  // each retake then counts for a little less.
+  const newCredits = fixedPlanned.filter(({ key }) => gradePoint(myCourses[key]?.grade) === null).reduce((sum, { credits }) => sum + Math.max(0, credits), 0);
+  const gainOf = (key) => gainFromA(rows, key, newCredits);
   const options = useMemo(() => retakeOptions(rows, fixedKeys), [rows, planned]);
   const skip = routeOptions.skip.filter((key) => options.some((option) => option.key === key));
   const allowed = options.filter(({ key }) => !skip.includes(key));
@@ -338,13 +310,22 @@ export default function CgpaPage({
   const courseByKey = new Map([...plannedRows, ...rows].map((row) => [row.key, row]));
   const alreadyThere = current.cgpa !== null && validTarget && current.cgpa >= targetValue;
 
+  // For the live bar: what the latest edit did to the CGPA.
+  function noteChange(label, nextRows) {
+    const next = summarize(nextRows).cgpa;
+    setLastChange(next === null || current.cgpa === null ? null : { label, change: next - current.cgpa });
+  }
+
   function update(key, field, value) {
+    const edited = rows.find((row) => row.key === key);
+    noteChange(field === 'grade' && value ? `${edited.code}: ${value}` : edited.code, rows.map((row) => (row.key === key ? { ...row, [field]: value } : row)));
     setMyCourses((previous) => ({ ...previous, [key]: { ...previous[key], [field]: value === '' ? undefined : value } }));
   }
 
   function remove(key) {
     const entry = myCourses[key];
     if (entry?.grade && !window.confirm(`Remove ${displayCode(entry.code)} and its grade?`)) return;
+    noteChange(`${displayCode(entry.code)} removed`, rows.filter((row) => row.key !== key));
     setMyCourses((previous) => {
       const next = { ...previous };
       delete next[key];
@@ -353,6 +334,7 @@ export default function CgpaPage({
   }
 
   function addCourse(key, entry) {
+    noteChange(`${displayCode(entry.code)}${entry.grade ? `: ${entry.grade}` : ' added'}`, [...rows.filter((row) => row.key !== key), { ...rows.find((row) => row.key === key), key, ...entry }]);
     setMyCourses((previous) => ({ ...previous, [key]: { ...previous[key], ...entry } }));
     cheer();
   }
@@ -535,7 +517,7 @@ export default function CgpaPage({
         {path === 'choose' && <ChoosePath target={validTarget ? targetValue : null} path={chosenPath} options={choices} ticked={ticked}
           onToggle={togglePick} onAdd={(keys) => changeOptions({ picked: [...new Set([...routeOptions.picked, ...keys])] })} onClear={clearPicks}
           newCourses={fixedPlanned.filter(({ key }) => !choiceKeys.has(key))} onRemoveNew={removePlanned} picker={coursePicker(false)}
-          courses={courseByKey} gainOf={gainOf} creditsToGraduate={creditsToGraduate}
+          courses={courseByKey} gainOf={gainOf} creditsToGraduate={creditsToGraduate} newCredits={newCredits}
           limit={{ credits: routeOptions.maxCredits ?? heavyLoad, own: Boolean(routeOptions.maxCredits) }}
           inUse={Boolean(chosenPath.route?.reachable) && routeInUse(chosenPath.route)} hasPlan={plannedWithGrades.length > 0} onSave={() => applyRoute(chosenPath.route)} showGrades={() => setTab('grades')}/>}
 
@@ -642,7 +624,7 @@ export default function CgpaPage({
               <button type="button" aria-pressed={filter === 'ungraded'} onClick={() => setFilter('ungraded')}>Needs grade{needsGrade ? ` (${needsGrade})` : ''}</button>
             </div>}
           </div>
-          <p className="checklist-note grades-intro">Courses you tick in the planner appear here. Pick the latest grade for each; for a retake, only the latest grade counts.</p>
+          <p className="checklist-note grades-intro">Courses you tick in the planner appear here. Pick the latest grade for each; for a retake, only the latest grade counts.{current.cgpa !== null && ' What an A adds is worked out again after every change, and gets smaller as your credits grow.'}</p>
           {rows.length === 0 ? (
             <p className="checklist-note empty-block">No courses yet. Tick finished courses in the <a href="#/">planner</a>, or add them below.</p>
           ) : (
@@ -653,7 +635,7 @@ export default function CgpaPage({
                   <tr key={row.key} className={row.grade ? '' : 'row-ungraded'}>
                     <th scope="row">
                       <span className="course-code">{row.code}</span><span className="course-title">{row.title}</span>
-                      {gradePoint(row.grade) !== null && gradePoint(row.grade) < 3 && gainOf(row.key) >= 0.005 && <span className="impact-chip">Retake to A: {signed(gainOf(row.key))}</span>}
+                      {(!row.grade || gradePoint(row.grade) !== null) && <GainChip label={row.grade ? 'Retake to A:' : 'An A adds'} gain={gainFromA(rows, row.key)}/>}
                     </th>
                     <td><CreditsInput value={row.credits} guessed={row.guessed} onChange={(value) => update(row.key, 'credits', value)} label={`Credits for ${row.code}`}/></td>
                     <td><GradePicker name={`grade-${row.key}`} value={row.grade} onChange={(value) => update(row.key, 'grade', value)} label={`Grade for ${row.code}`}/></td>
@@ -664,6 +646,10 @@ export default function CgpaPage({
               </tbody>
             </table>
           )}
+          {current.cgpa !== null && <p className="live-bar" role="status">
+            <span>Your CGPA <strong>{formatGpa(current.cgpa)}</strong></span>
+            <span className="live-change">{lastChange ? <>{lastChange.label} <strong>{Math.abs(lastChange.change) < 0.005 ? 'no change' : signed(lastChange.change)}</strong></> : `${current.gpaCredits} credits counted`}</span>
+          </p>}
           <h3 className="sub-title">Add a course</h3>
           <p className="checklist-note">For courses the planner doesn’t list: an F you haven’t retaken yet, a free elective, or a course from another major.</p>
           <AddCourse onAdd={addCourse} courseIndex={courseIndex} identify={identify}/>

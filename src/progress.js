@@ -14,6 +14,10 @@
 // of course-list groups ("Technical electives" fed by several area lists). A course the degree already uses
 // is never taken away from the degree by a minor; the minor shows it as awaiting
 // approval instead.
+//
+// Totals: IUB's degree total usually includes a minor (record.minorCredits, from its
+// program-structure table). The degree section then counts the minor's credits too, so
+// what's left = listed courses + the minor + credits IUB counts but doesn't list.
 
 export const courseKey = (code) => String(code).replace(/\s/g, '').toUpperCase();
 const isRequirement = ({ rule }) => rule === 'all' || rule === 'choose';
@@ -202,6 +206,9 @@ function buildSection(id, record, identify, completedKeys, claimed) {
     id,
     groups: finished,
     status,
+    done: tracked.earned,
+    required: published ?? { min: tracked.target, max: tracked.target },
+    minorShare: null,
     estimate: status !== 'verified',
     totals: { dated, reference, tracked },
     published,
@@ -210,6 +217,28 @@ function buildSection(id, record, identify, completedKeys, claimed) {
     hasTarget: Boolean(published) || tracked.target > 0,
     pending: pendingCourses,
     pendingCredits: sumCredits(pendingCourses),
+  };
+}
+
+// Counts the minor inside the degree. Its courses are placed in the minor section, where a
+// course the degree already uses earns nothing, so no credit is counted twice.
+function includeMinor(degree, minor, { minorCredits: credits = 0, minorOrSpecialization = false } = {}, chosen) {
+  if (!credits || !degree.hasTarget) return degree;
+  const earned = Math.min(credits, minor.totals.tracked.earned);
+  const { target } = degree.totals.tracked;
+  const required = degree.published ?? { min: target + credits, max: target + credits };
+  const done = degree.done + earned;
+  const status = degree.status === 'verified' ? 'partial' : degree.status;
+  return {
+    ...degree,
+    status,
+    estimate: true,
+    done,
+    required,
+    unmapped: degree.published ? Math.max(0, degree.published.min - target - credits) : 0,
+    remaining: { min: Math.max(0, required.min - done), max: Math.max(0, required.max - done) },
+    minorShare: { credits, earned, left: credits - earned, chosen },
+    minorOrSpecialization,
   };
 }
 
@@ -253,10 +282,9 @@ export function planProgress(major, minor, checked) {
   const identify = makeIdentify([major, minor]);
   const completedKeys = new Set(checked.map(identify));
   const claimed = new Map();
-  const sections = [
-    buildSection('degree', major, identify, completedKeys, claimed),
-    buildSection('minor', minor, identify, completedKeys, claimed),
-  ];
+  const degreeSection = buildSection('degree', major, identify, completedKeys, claimed);
+  const minorSection = buildSection('minor', minor, identify, completedKeys, claimed);
+  const sections = [includeMinor(degreeSection, minorSection, major ?? {}, Boolean(minor)), minorSection];
 
   const unique = new Map();
   for (const section of sections) {
